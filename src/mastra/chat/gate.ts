@@ -55,7 +55,7 @@ Should gorkie respond to the newest messages?`;
   try {
     // Direct, because an Agent run costs several database round trips per step.
     const { output } = await generateText({
-      model: gateModel,
+      model: await gateModel(),
       system: gatePrompt,
       prompt,
       output: Output.choice({ options: ['yes', 'no'] }),

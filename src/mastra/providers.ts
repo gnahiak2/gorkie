@@ -1,8 +1,10 @@
 import type { ModelWithRetries } from '@mastra/core/agent';
+import { ModelsDevGateway, PROVIDER_REGISTRY } from '@mastra/core/llm';
 import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import { env } from '@/env';
 import { recallModel, slugOf } from './lib/working-model';
 
+// No CommandCode model returns images, so the image tool keeps Hack Club.
 const hackclub = createOpenRouter({
   apiKey: env.HACKCLUB_API_KEY,
   baseURL: 'https://ai.hackclub.com/proxy/v1',
@@ -44,17 +46,34 @@ async function preferLastWorking(
 }
 
 const agentModels: ModelWithRetries[] = [
-  { model: 'vercel/vmc/gorkie', maxRetries: 3 },
-  { model: hackclub('deepseek/deepseek-v4.1-flash'), maxRetries: 3 },
+  { model: 'commandcode/deepseek/deepseek-v4.1-flash', maxRetries: 3 },
+  { model: 'commandcode/google/gemini-3.5-flash', maxRetries: 3 },
 ];
 
 export const agentModel = () => preferLastWorking(agentModels);
 
-export const gate = hackclub('google/gemini-3.5-flash-lite');
+// `chat/gate.ts` hands the model straight to `ai`'s `generateText`, which cannot
+// call Mastra's router wrapper (its doGenerate hands back a stream) or the AI SDK
+// v4 models from Mastra's vendored provider types, so resolve the raw v2/v3 one.
+const modelsDev = new ModelsDevGateway(PROVIDER_REGISTRY);
+
+export async function gate() {
+  const model = await modelsDev.resolveLanguageModel({
+    providerId: 'commandcode',
+    modelId: 'google/gemini-3.5-flash-lite',
+    apiKey: env.CMD_API_KEY,
+  });
+  if (model.specificationVersion === 'v4') {
+    throw new Error(
+      'CommandCode gate model resolved to an AI SDK v4 model, which ai cannot call'
+    );
+  }
+  return model;
+}
 
 export const summarizer: ModelWithRetries[] = [
-  { model: 'vercel/vmc/gorkie', maxRetries: 3 },
-  { model: hackclub('google/gemini-3.5-flash-lite'), maxRetries: 3 },
+  { model: 'commandcode/google/gemini-3.5-flash-lite', maxRetries: 3 },
+  { model: 'commandcode/deepseek/deepseek-v4.1-flash', maxRetries: 3 },
 ];
 
 export const images = {
