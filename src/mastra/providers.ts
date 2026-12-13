@@ -1,14 +1,7 @@
 import type { ModelWithRetries } from '@mastra/core/agent';
 import { ModelsDevGateway, PROVIDER_REGISTRY } from '@mastra/core/llm';
-import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import { env } from '@/env';
 import { recallModel, slugOf } from './lib/working-model';
-
-// No CommandCode model returns images, so the image tool keeps Hack Club.
-const hackclub = createOpenRouter({
-  apiKey: env.HACKCLUB_API_KEY,
-  baseURL: 'https://ai.hackclub.com/proxy/v1',
-});
 
 function modelSlug(entry: ModelWithRetries): string | undefined {
   const { model } = entry;
@@ -75,9 +68,3 @@ export const summarizer: ModelWithRetries[] = [
   { model: 'commandcode/google/gemini-3.5-flash-lite', maxRetries: 3 },
   { model: 'commandcode/deepseek/deepseek-v4.1-flash', maxRetries: 3 },
 ];
-
-export const images = {
-  model: hackclub('google/gemini-3.1-flash-image', {
-    extraBody: { modalities: ['image', 'text'] },
-  }),
-};

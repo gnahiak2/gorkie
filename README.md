@@ -43,7 +43,6 @@ runs commands and inspects files without touching the host machine.
 - Slack Canvas tools: create, list, read, edit, and look up sections.
 - Recurring scheduled tasks (cron-based, create/list/pause/resume/delete).
   Each run posts back into the conversation where it was scheduled.
-- AI image generation, uploaded back into the Slack thread as a file.
 - Most tools load on demand through tool search, so the base tool list and the
   prompt stay small.
 - [Observational Memory][om] compresses a long conversation into an
@@ -59,8 +58,7 @@ See [TODO.md](./TODO.md) for open work and known issues.
 - [Vercel Chat SDK][chat-sdk] with `@chat-adapter/slack` (via Mastra channels)
 - Chat models through [CommandCode][commandcode] via Mastra's model router,
   `deepseek/deepseek-v4.1-flash` first and `google/gemini-3.5-flash` as the
-  fallback when it fails; image generation stays on the [Hack Club][hackclub]
-  proxy because no CommandCode model returns images
+  fallback when it fails
 - [E2B][e2b] sandbox sessions
 - [Exa][exa] for web search and page fetching
 - [PostgreSQL][postgres] via `@mastra/pg`
@@ -72,8 +70,7 @@ Create a new [Slack app](https://api.slack.com/apps) from a manifest using
 [`slack-manifest.json`](./slack-manifest.json), which turns on Socket Mode,
 the App Home, scopes, and event subscriptions. You also need [Bun][bun], a
 [PostgreSQL][postgres] database, an [E2B][e2b] API key, an [Exa][exa] API key,
-a [CommandCode][commandcode] key for chat models, and a [Hack Club][hackclub]
-key for image generation.
+and a [CommandCode][commandcode] key for chat models.
 
 ```bash
 # Clone this repository
@@ -129,7 +126,6 @@ local database named `gorkie`. Mastra creates its tables on first run.
 | `LOGS_CHANNEL` | no | Slack channel id where ban and unban cards are posted (invite the bot); unset means no card is posted |
 | `MODERATORS` | no | Comma-separated Slack user ids allowed to `/gorkie ban` and `/gorkie unban`. Empty means nobody can ban |
 | `CMD_API_KEY` | yes | CommandCode key, the only chat model provider |
-| `HACKCLUB_API_KEY` | yes | Hack Club AI proxy key, used only by the image model |
 | `DATABASE_URL` | yes | Postgres connection string |
 | `LANGFUSE_PUBLIC_KEY` | yes | Langfuse public key. Tracing is the only production exporter, so the agent refuses to start without it |
 | `LANGFUSE_SECRET_KEY` | yes | Langfuse secret key |
@@ -188,7 +184,6 @@ bun run check:spelling
 [chat-sdk]: https://github.com/vercel/chat-sdk
 [e2b]: https://e2b.dev
 [exa]: https://exa.ai
-[hackclub]: https://ai.hackclub.com
 [commandcode]: https://commandcode.ai
 [postgres]: https://www.postgresql.org
 [duckdb]: https://duckdb.org

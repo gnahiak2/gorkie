@@ -37,7 +37,6 @@ export const env = createEnv({
     MODERATORS: idList.pipe(z.array(slackUserIdSchema)),
 
     CMD_API_KEY: z.string().min(1),
-    HACKCLUB_API_KEY: z.string().min(1),
 
     DATABASE_URL: z.url(),
 

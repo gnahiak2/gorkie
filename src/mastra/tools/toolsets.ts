@@ -3,7 +3,6 @@ import { canvasTools } from './canvas';
 import { workspaceCodeMode } from './code-mode/slack';
 import { submitFeedbackTool } from './feedback';
 import { fetchUrlTool } from './fetch-url';
-import { generateImageTool } from './generate-image';
 import { killSandboxTool } from './kill-sandbox';
 import { scheduledTaskTools } from './scheduled-tasks';
 import { searchEmojisTool } from './search-emojis';
@@ -45,7 +44,6 @@ export const deferredTools = {
   ...scheduledTaskTools,
   get_channel_info: slackTools.get_channel_info,
   list_threads: slackTools.list_threads,
-  generate_image: generateImageTool,
   upload_emoji: uploadEmojiTool,
   submit_feedback: submitFeedbackTool,
   ...canvasTools,
