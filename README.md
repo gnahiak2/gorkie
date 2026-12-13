@@ -57,8 +57,10 @@ See [TODO.md](./TODO.md) for open work and known issues.
 - [Bun][bun] and TypeScript
 - [Mastra][mastra], agent runtime + [channels][channels]
 - [Vercel Chat SDK][chat-sdk] with `@chat-adapter/slack` (via Mastra channels)
-- Model routing through the [Vercel AI Gateway][ai-gateway] `vmc/gorkie` config,
-  falling back to the [Hack Club][hackclub] proxy when the gateway fails
+- Chat models through [CommandCode][commandcode] via Mastra's model router,
+  `deepseek/deepseek-v4.1-flash` first and `google/gemini-3.5-flash` as the
+  fallback when it fails; image generation stays on the [Hack Club][hackclub]
+  proxy because no CommandCode model returns images
 - [E2B][e2b] sandbox sessions
 - [Exa][exa] for web search and page fetching
 - [PostgreSQL][postgres] via `@mastra/pg`
@@ -70,7 +72,8 @@ Create a new [Slack app](https://api.slack.com/apps) from a manifest using
 [`slack-manifest.json`](./slack-manifest.json), which turns on Socket Mode,
 the App Home, scopes, and event subscriptions. You also need [Bun][bun], a
 [PostgreSQL][postgres] database, an [E2B][e2b] API key, an [Exa][exa] API key,
-and model keys for both [Vercel AI Gateway][ai-gateway] and [Hack Club][hackclub].
+a [CommandCode][commandcode] key for chat models, and a [Hack Club][hackclub]
+key for image generation.
 
 ```bash
 # Clone this repository
@@ -97,6 +100,19 @@ Mode connections race, and the resulting behavior is hard to diagnose.
 
 For a production-style run: `bun run build` then `bun run start`.
 
+### Run in Docker
+
+`docker compose up --build` builds the image tagged `gorkie:local` from
+[`docker-compose.yml`](./docker-compose.yml) and runs it with the variables in
+`.env`. The image runs `bun .mastra/output/index.mjs` under `tini` as the `bun`
+user, applies the migrations in `drizzle/` on boot, and publishes no ports,
+because Socket Mode only dials out to Slack.
+
+Postgres stays external, so `DATABASE_URL` must be reachable from inside the
+container. The `localhost` value in `.env.example` points at the container
+itself, not the host. The compose file forces `NODE_ENV=production`, so the
+local DuckDB observability store is not used and traces go to Langfuse only.
+
 ### Local Postgres database
 
 The default `DATABASE_URL` in [`.env.example`](./.env.example) points at a
@@ -112,8 +128,8 @@ local database named `gorkie`. Mastra creates its tables on first run.
 | `OPT_IN_CHANNEL` | no | Slack channel id gating access to members only (opt-in allowlist); unset means everyone is allowed |
 | `LOGS_CHANNEL` | no | Slack channel id where ban and unban cards are posted (invite the bot); unset means no card is posted |
 | `MODERATORS` | no | Comma-separated Slack user ids allowed to `/gorkie ban` and `/gorkie unban`. Empty means nobody can ban |
-| `AI_GATEWAY_API_KEY` | yes | Vercel AI Gateway key, used for the `vmc/gorkie` model config |
-| `HACKCLUB_API_KEY` | yes | Hack Club AI proxy key, the fallback and the image model |
+| `CMD_API_KEY` | yes | CommandCode key, the only chat model provider |
+| `HACKCLUB_API_KEY` | yes | Hack Club AI proxy key, used only by the image model |
 | `DATABASE_URL` | yes | Postgres connection string |
 | `LANGFUSE_PUBLIC_KEY` | yes | Langfuse public key. Tracing is the only production exporter, so the agent refuses to start without it |
 | `LANGFUSE_SECRET_KEY` | yes | Langfuse secret key |
@@ -173,7 +189,7 @@ bun run check:spelling
 [e2b]: https://e2b.dev
 [exa]: https://exa.ai
 [hackclub]: https://ai.hackclub.com
-[ai-gateway]: https://vercel.com/docs/ai-gateway
+[commandcode]: https://commandcode.ai
 [postgres]: https://www.postgresql.org
 [duckdb]: https://duckdb.org
 [bun]: https://bun.sh

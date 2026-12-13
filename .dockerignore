@@ -1,0 +1,38 @@
+# VCS and local tooling
+.git
+.github
+.claude
+.agents
+.zed
+.vscode
+lefthook.yml
+
+# Build output and installed dependencies, all rebuilt in the image
+node_modules
+.mastra
+out
+dist
+coverage
+*.tgz
+
+# Secrets and local env
+.env
+.env.*
+
+# Local state and caches
+*.duckdb
+*.duckdb.wal
+*.db
+*.db-*
+*.log
+logs
+.cache
+.cspellcache
+*.tsbuildinfo
+
+# Local-only files
+.mcp.json
+.mastra-project.json
+core
+CleanShot*.png
+trace-*.json

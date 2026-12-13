@@ -1,0 +1,13 @@
+services:
+  gorkie:
+    build: .
+    image: gorkie:local
+    env_file: .env
+    environment:
+      # The shipped .env is a development file; the container is a production run.
+      NODE_ENV: production
+    # Socket Mode dials out to Slack, so the server publishes no ports.
+    restart: unless-stopped
+    # Production drains background work for 120s on SIGTERM (src/mastra/config.ts),
+    # so the grace period leaves room for the drain plus shutdown.
+    stop_grace_period: 150s
