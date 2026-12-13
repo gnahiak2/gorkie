@@ -1,9 +1,5 @@
-import { join } from 'node:path';
 import { Mastra } from '@mastra/core/mastra';
 import { SpanType } from '@mastra/core/observability';
-import { MastraCompositeStore } from '@mastra/core/storage';
-import { DuckDBStore } from '@mastra/duckdb';
-import { LangfuseExporter } from '@mastra/langfuse';
 import { MastraStorageExporter, Observability } from '@mastra/observability';
 import { env } from '@/env';
 import { exploreAgent as explore } from './agents/explore';
@@ -18,7 +14,6 @@ import { backgroundTasks as backgroundTaskConfig, shutdown } from './config';
 import { postgresStore, runMigrations } from './db';
 import { buildAllowlist } from './lib/allowed-users';
 import { logger } from './lib/logger';
-import { LangfuseFeedbackExporter } from './observability/langfuse-feedback';
 import { slackIdentity } from './observability/slack-identity';
 import { prepareScheduledFire } from './schedule-hooks';
 
@@ -28,8 +23,6 @@ process.on('unhandledRejection', (err: unknown) => {
 process.on('uncaughtException', (err: Error) => {
   logger.error('[process] uncaught exception', { err });
 });
-
-const isProduction = env.NODE_ENV === 'production';
 
 export const mastra = new Mastra({
   agents: { orchestrator, summarizer, research, explore },
@@ -50,17 +43,7 @@ export const mastra = new Mastra({
   // created while the server runs is missed until a restart, because the
   // wake that create() publishes never reaches the running scheduler.
   scheduler: { enabled: true },
-  storage: isProduction
-    ? postgresStore
-    : new MastraCompositeStore({
-        id: 'composite-storage',
-        default: postgresStore,
-        domains: {
-          observability: await new DuckDBStore({
-            path: join(env.PROJECT_ROOT, 'observability.duckdb'),
-          }).getStore('observability'),
-        },
-      }),
+  storage: postgresStore,
   observability: new Observability({
     configs: {
       default: {
@@ -73,17 +56,7 @@ export const mastra = new Mastra({
           SpanType.WORKSPACE_ACTION,
         ],
         serviceName: 'orchestrator',
-        exporters: [
-          ...(isProduction ? [] : [new MastraStorageExporter()]),
-          new LangfuseFeedbackExporter(),
-          new LangfuseExporter({
-            baseUrl: env.LANGFUSE_BASE_URL,
-            environment: env.NODE_ENV,
-            publicKey: env.LANGFUSE_PUBLIC_KEY,
-            realtime: !isProduction,
-            secretKey: env.LANGFUSE_SECRET_KEY,
-          }),
-        ],
+        exporters: [new MastraStorageExporter()],
         spanOutputProcessors: [slackIdentity],
       },
     },

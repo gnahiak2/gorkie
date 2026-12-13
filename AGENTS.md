@@ -2,8 +2,7 @@
 
 This project is a customizable AI assistant for Slack, built on Bun,
 TypeScript, Mastra channels, Chat SDK's Slack adapter in Socket Mode, E2B
-sandboxes, Postgres, and Mastra observability (local DuckDB in development,
-plus Langfuse).
+sandboxes, Postgres, and Mastra observability stored in Postgres.
 
 ## CRITICAL: Load the `mastra` skill first
 
@@ -47,18 +46,24 @@ The agent brain runs on the host. Code execution runs in a per-thread **E2B** sa
 
 Storage is **Postgres** for agent memory and channel state. Long-term memory uses
 thread-scoped **Observational Memory**.
-Observability traces go to **Langfuse** (`@mastra/langfuse`), configured in
-`src/mastra/index.ts`. In development they are also written to a local DuckDB
-file (`observability.duckdb`, anchored to `env.PROJECT_ROOT` rather than cwd,
-wired via `MastraStorageExporter` on a `MastraCompositeStore` domain override).
-DuckDB is single-writer, so a running `mastra dev`/`mastra start` holds the
-lock; query it read-only while the server is stopped.
+Observability traces go to the same **Postgres** database, in every
+environment, through `MastraStorageExporter` on the app's `postgresStore`
+(`src/mastra/index.ts`). `@mastra/pg` implements the storage observability
+domain (`ObservabilityPG`), so `MastraStorageExporter` writes spans to the
+`mastra_ai_spans` table, which Mastra creates on first init rather than the
+drizzle migrations in `drizzle/`. Query traces directly with SQL, for example
+`SELECT * FROM mastra_ai_spans WHERE "traceId" = '...' ORDER BY "startedAtZ"`
+or filter a whole conversation by `"sessionId"`. There is no separate local
+trace file and no writer lock, so query it while the server is running.
 
 `slackIdentity` (`src/mastra/observability/slack-identity.ts`) stamps the Slack
 identity onto the root span, so `sessionId` is the Slack thread and every turn
-of a conversation collapses into one Langfuse session. `LangfuseFeedbackExporter`
-forwards feedback as Langfuse scores, which `@mastra/langfuse` does not do
-itself because it implements no `onFeedbackEvent` handler.
+of a conversation collapses into one session, with `userId`, `channelId` and
+`messageId` in the span metadata. The Slack feedback buttons and the
+`submit_feedback` tool call `observability.addFeedback`, but the Postgres
+observability domain does not implement feedback storage, so the storage
+exporter logs one "does not support batch creating feedback" warning and drops
+those events.
 
 ## Boundaries
 

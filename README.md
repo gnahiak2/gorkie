@@ -47,7 +47,8 @@ runs commands and inspects files without touching the host machine.
   prompt stay small.
 - [Observational Memory][om] compresses a long conversation into an
   observation log instead of carrying the full raw history.
-- Mastra Observability tracing, stored locally in DuckDB.
+- Mastra Observability tracing, stored in PostgreSQL alongside the rest of the
+  bot's state.
 
 See [TODO.md](./TODO.md) for open work and known issues.
 
@@ -61,8 +62,8 @@ See [TODO.md](./TODO.md) for open work and known issues.
   fallback when it fails
 - [E2B][e2b] sandbox sessions
 - [Exa][exa] for web search and page fetching
-- [PostgreSQL][postgres] via `@mastra/pg`
-- Mastra Observability, exported to local [DuckDB][duckdb]
+- [PostgreSQL][postgres] via `@mastra/pg`, for agent state and observability
+  traces
 
 ## Getting started
 
@@ -107,13 +108,14 @@ because Socket Mode only dials out to Slack.
 
 Postgres stays external, so `DATABASE_URL` must be reachable from inside the
 container. The `localhost` value in `.env.example` points at the container
-itself, not the host. The compose file forces `NODE_ENV=production`, so the
-local DuckDB observability store is not used and traces go to Langfuse only.
+itself, not the host. The compose file forces `NODE_ENV=production`, which
+raises the minimum scheduled-task interval and the shutdown drain timeout.
 
 ### Local Postgres database
 
 The default `DATABASE_URL` in [`.env.example`](./.env.example) points at a
-local database named `gorkie`. Mastra creates its tables on first run.
+local database named `gorkie`. Mastra creates its tables on first run,
+including `mastra_ai_spans`, which holds the observability traces.
 
 ## Environment
 
@@ -126,10 +128,7 @@ local database named `gorkie`. Mastra creates its tables on first run.
 | `LOGS_CHANNEL` | no | Slack channel id where ban and unban cards are posted (invite the bot); unset means no card is posted |
 | `MODERATORS` | no | Comma-separated Slack user ids allowed to `/gorkie ban` and `/gorkie unban`. Empty means nobody can ban |
 | `CMD_API_KEY` | yes | CommandCode key, the only chat model provider |
-| `DATABASE_URL` | yes | Postgres connection string |
-| `LANGFUSE_PUBLIC_KEY` | yes | Langfuse public key. Tracing is the only production exporter, so the agent refuses to start without it |
-| `LANGFUSE_SECRET_KEY` | yes | Langfuse secret key |
-| `LANGFUSE_BASE_URL` | no | Self-hosted Langfuse only; defaults to `https://cloud.langfuse.com` |
+| `DATABASE_URL` | yes | Postgres connection string. Also stores Mastra observability traces |
 | `E2B_API_KEY` | yes | E2B sandbox key (`e2b_…`) |
 | `CREDENTIALS_KEY` | yes | Encrypts connected GitHub and MCP tokens at rest (`openssl rand -base64 32`) |
 | `GITHUB_APP_SLUG` | yes | The app's URL slug, used to link people to the install page |
@@ -186,6 +185,5 @@ bun run check:spelling
 [exa]: https://exa.ai
 [commandcode]: https://commandcode.ai
 [postgres]: https://www.postgresql.org
-[duckdb]: https://duckdb.org
 [bun]: https://bun.sh
 [om]: https://mastra.ai/docs/memory/observational-memory
