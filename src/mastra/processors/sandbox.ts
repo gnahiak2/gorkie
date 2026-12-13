@@ -4,16 +4,10 @@ import type {
 } from '@mastra/core/processors';
 import type { RequestContext } from '@mastra/core/request-context';
 import { getMastra } from '../chat/mastra-instance';
-import { sandbox as sandboxConfig } from '../config';
 import { channelContext } from '../lib/context';
 import { logger } from '../lib/logger';
 import { memoryThread } from '../lib/memory';
-import {
-  getSandbox,
-  pauseSandbox,
-  usedSandbox,
-  workspaceToolNames,
-} from '../workspace';
+import { getSandbox, usedSandbox, workspaceToolNames } from '../workspace';
 import { runningJobs } from '../workspace/jobs';
 
 async function hasRunningBackgroundTask(
@@ -44,11 +38,34 @@ async function hasRunningBackgroundTask(
   }
 }
 
+// Mastra skips the `sandbox` output processor on an aborted or thrown turn, so
+// `onAbort`/`onError` call this too. Stopping kills whatever the sandbox still
+// runs, so it only happens once nothing is meant to keep running.
+export async function releaseSandbox(
+  requestContext: RequestContext
+): Promise<void> {
+  if (!usedSandbox(requestContext)) {
+    return;
+  }
+  const { threadId } = channelContext(requestContext);
+  if (
+    runningJobs(threadId) > 0 ||
+    (await hasRunningBackgroundTask(requestContext))
+  ) {
+    return;
+  }
+  try {
+    await (await getSandbox(requestContext))?.release();
+  } catch (error) {
+    logger.debug('[sandbox] failed to release', { error });
+  }
+}
+
 export const sandbox = {
   id: 'sandbox',
   name: 'Sandbox Lifecycle',
   description:
-    'Extends sandbox lifetime during active tool use, then pauses it once the turn finishes.',
+    'Records sandbox use during a turn, then stops its processes once the turn finishes and nothing is left running.',
   async processToolResult(args: ProcessToolResultArgs) {
     const { requestContext, toolName } = args;
     if (!requestContext) {
@@ -59,21 +76,17 @@ export const sandbox = {
     }
     try {
       const sandbox = await getSandbox(requestContext);
-      await sandbox?.retryOnDead(() =>
-        sandbox.e2b.setTimeout(sandboxConfig.timeout)
-      );
+      if (sandbox) {
+        sandbox.lastUsedAt = Date.now();
+      }
     } catch (error) {
-      logger.debug('[sandbox] failed to extend lifetime', { error });
+      logger.debug('[sandbox] failed to record use', { error });
     }
   },
   async processOutputResult(args: ProcessOutputResultArgs) {
     const { requestContext, messages } = args;
-    if (
-      requestContext &&
-      runningJobs(channelContext(requestContext).threadId) === 0 &&
-      !(await hasRunningBackgroundTask(requestContext))
-    ) {
-      await pauseSandbox(requestContext);
+    if (requestContext) {
+      await releaseSandbox(requestContext);
     }
     return messages;
   },

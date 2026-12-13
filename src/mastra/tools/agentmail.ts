@@ -8,7 +8,6 @@ import { agentmail as config } from '../config';
 import { channelContext } from '../lib/context';
 import { formatBytes } from '../lib/media';
 import { requireSandbox } from '../workspace';
-import { confinePath } from '../workspace/path';
 
 const client = env.AGENTMAIL_API_KEY
   ? new AgentMailClient({ apiKey: env.AGENTMAIL_API_KEY })
@@ -99,17 +98,15 @@ async function readAttachments({
   if (!attachments?.length) {
     return {};
   }
-  const sandbox = await requireSandbox(requestContext);
-  const files = attachments.map(({ path, filename }) => {
-    const filePath = confinePath(path);
-    return { filePath, filename: filename ?? posix.basename(filePath) };
-  });
-  const sizes = await Promise.all(
-    files.map(({ filePath }) =>
-      sandbox.retryOnDead(() => sandbox.e2b.files.getInfo(filePath))
-    )
+  const { filesystem } = await requireSandbox(requestContext);
+  const files = await Promise.all(
+    attachments.map(async ({ path, filename }) => ({
+      filename: filename ?? posix.basename(path),
+      path,
+      size: (await filesystem.stat(path)).size,
+    }))
   );
-  const total = sizes.reduce((sum, { size }) => sum + size, 0);
+  const total = files.reduce((sum, { size }) => sum + size, 0);
   if (total > config.maxAttachmentBytes) {
     throw new Error(
       `Attachments add up to ${formatBytes(total)}, over the ${formatBytes(config.maxAttachmentBytes)} limit, so nothing was sent. Share a link instead.`
@@ -117,13 +114,11 @@ async function readAttachments({
   }
   return {
     attachments: await Promise.all(
-      files.map(async ({ filePath, filename }) => ({
+      files.map(async ({ filename, path }) => ({
         filename,
-        content: Buffer.from(
-          await sandbox.retryOnDead(() =>
-            sandbox.e2b.files.read(filePath, { format: 'bytes' })
-          )
-        ).toString('base64'),
+        content: Buffer.from(await filesystem.readFile(path)).toString(
+          'base64'
+        ),
       }))
     ),
   };

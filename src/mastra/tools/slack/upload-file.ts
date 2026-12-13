@@ -66,11 +66,9 @@ export const uploadFileTool = createTool({
     },
   },
   execute: async ({ path, filename, comment, target }, context) => {
-    const sandbox = await requireSandbox(context.requestContext);
+    const { filesystem } = await requireSandbox(context.requestContext);
 
-    const stat = await sandbox.retryOnDead(() =>
-      sandbox.e2b.files.getInfo(path)
-    );
+    const stat = await filesystem.stat(path);
     if (stat.size > upload.maxBytes) {
       throw new Error(
         `${path} is ${Math.round(stat.size / 1_000_000)}MB, over the ${upload.maxBytes / 1_000_000}MB upload limit.`
@@ -100,24 +98,20 @@ export const uploadFileTool = createTool({
     if (!(created.upload_url && created.file_id)) {
       throw new Error('Slack did not return an upload URL.');
     }
-    const source = await sandbox.retryOnDead(() =>
-      // The read is drained at whatever rate Slack accepts bytes, and the idle
-      // window defaults to the 60s request timeout, so a large file over a
-      // slow link trips it partway through. 0 disables it.
-      sandbox.e2b.files.read(path, {
-        format: 'stream',
-        streamIdleTimeoutMs: 0,
-      })
-    );
+    const handle = await filesystem.openRead(path);
     let uploaded = 0;
-    const body = source.pipeThrough(
-      new TransformStream<Uint8Array, Uint8Array>({
-        transform(chunk, controller) {
-          uploaded += chunk.byteLength;
-          controller.enqueue(chunk);
-        },
-      })
-    );
+    const chunks = handle.createReadStream()[Symbol.asyncIterator]();
+    const body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        const next = await chunks.next();
+        if (next.done) {
+          controller.close();
+          return;
+        }
+        uploaded += next.value.byteLength;
+        controller.enqueue(next.value);
+      },
+    });
     // Node's undici requires `duplex: 'half'` for a stream body, and the DOM
     // `RequestInit` type does not declare it.
     const streamed: RequestInit & { duplex: 'half' } = {
@@ -125,13 +119,15 @@ export const uploadFileTool = createTool({
       duplex: 'half',
       method: 'POST',
     };
-    const sent = await fetch(created.upload_url, streamed);
+    const sent = await fetch(created.upload_url, streamed).finally(() =>
+      handle.close().catch(() => undefined)
+    );
     if (!sent.ok) {
       throw new Error(`Upload to Slack failed with ${sent.status}.`);
     }
-    // A stream E2B reclaims server-side ends cleanly rather than erroring, and
-    // Slack accepts a body shorter than the promised length, so a truncated
-    // file would otherwise publish looking intact.
+    // Slack accepts a body shorter than the promised length, and the sandbox
+    // can truncate the file while it streams, so a short upload would
+    // otherwise publish looking intact.
     if (uploaded !== stat.size) {
       throw new Error(
         `${path} was truncated in transit: sent ${uploaded} of ${stat.size} bytes. Nothing was posted to Slack, try the upload again.`

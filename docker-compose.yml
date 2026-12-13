@@ -6,8 +6,26 @@ services:
     environment:
       # The shipped .env is a development file; the container is a production run.
       NODE_ENV: production
+      SANDBOX_ROOT: /sandbox
+      SANDBOX_CGROUP_ROOT: /sys/fs/cgroup/gorkie
+    volumes:
+      - sandbox-data:/sandbox
+    # bubblewrap needs unprivileged user namespaces, a fresh /proc and mounts,
+    # which Docker's default seccomp and AppArmor profiles and masked /proc
+    # paths refuse. SYS_ADMIN is used only by docker-entrypoint.sh to prepare
+    # cgroups before it drops every capability and runs the bot as `bun`.
+    # Never privileged.
+    security_opt:
+      - seccomp=unconfined
+      - apparmor=unconfined
+      - systempaths=unconfined
+    cap_add:
+      - SYS_ADMIN
     # Socket Mode dials out to Slack, so the server publishes no ports.
     restart: unless-stopped
     # Production drains background work for 120s on SIGTERM (src/mastra/config.ts),
     # so the grace period leaves room for the drain plus shutdown.
     stop_grace_period: 150s
+
+volumes:
+  sandbox-data:

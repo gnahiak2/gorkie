@@ -1,7 +1,6 @@
 import type { ToolsInput } from '@mastra/core/agent';
 import type { RequestContext } from '@mastra/core/request-context';
 import { createCodeMode, createCodeModeTool } from '@mastra/core/tools';
-import { E2BCodeModeTransport } from '@mastra/e2b';
 import { z } from 'zod';
 import { toolLabel } from '../../chat/status';
 import { sandbox as sandboxConfig } from '../../config';
@@ -9,11 +8,13 @@ import { mcpTools } from '../../mcp';
 import { codeModePrompt } from '../../prompts/features/code-mode';
 import { workDescriptionSchema } from '../../types/progress';
 import { codeModeToolNames, requireSandbox } from '../../workspace';
+import { LocalCodeModeTransport } from '../../workspace/code-mode';
+import { runWithLimits } from '../../workspace/limits';
 import { workspaceTools } from '../../workspace/tools';
 import { canvasTools } from '../canvas';
 import { slackTools } from '../slack';
 
-const transport = new E2BCodeModeTransport();
+const transport = new LocalCodeModeTransport();
 
 function codeTools(mcp: Awaited<ReturnType<typeof mcpTools>>) {
   return {
@@ -130,7 +131,12 @@ async function createCodeModeInstance({
     if (!execute) {
       throw new Error('Slack code mode is not executable.');
     }
-    return capResult(await execute(input, context));
+    return capResult(
+      await runWithLimits({
+        requestContext: context.requestContext,
+        work: () => execute(input, context),
+      })
+    );
   };
 
   return mode;

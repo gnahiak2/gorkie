@@ -1,138 +1,156 @@
-import type { E2BSandbox } from '@mastra/e2b';
-import { CommandExitError } from 'e2b';
+import { execFile } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { sandbox as sandboxConfig } from '../../config';
 import { githubAccessToken } from '../../lib/github';
-import { logger } from '../../lib/logger';
-import { sandboxPath } from '../../workspace/path';
+import type { GorkieSandbox } from '../../workspace/sandbox';
+
+const run = promisify(execFile);
 
 // GitHub names are case-insensitive, so a checkout and a push that spell the
 // owner differently must still land in the same directory.
-export const clonePath = (repository: string): string =>
-  sandboxPath(repository.toLowerCase().replace('/', '__'));
+export const clonePath = ({
+  repository,
+  sandbox,
+}: {
+  repository: string;
+  sandbox: GorkieSandbox;
+}): string =>
+  join(sandbox.workingDirectory, repository.toLowerCase().replace('/', '__'));
 
-export const git = async ({
-  command,
+// Local git, inside the sandbox. Anything that needs the network runs on the
+// host instead (hostGit), so the sandbox never sees a credential.
+export const sandboxGit = async ({
+  args,
   cwd,
   sandbox,
 }: {
-  command: string;
+  args: string[];
   cwd?: string;
-  sandbox: E2BSandbox;
+  sandbox: GorkieSandbox;
 }): Promise<string> => {
+  if (!sandbox.executeCommand) {
+    throw new Error('The sandbox cannot run commands.');
+  }
+  const result = await sandbox.executeCommand('git', args, {
+    cwd,
+    timeout: sandboxConfig.gitTimeout,
+  });
+  if (!result.success) {
+    throw new Error(
+      `git exited ${result.exitCode}: ${(result.stderr || result.stdout).trim()}`
+    );
+  }
+  return result.stdout.trim();
+};
+
+export const requireToken = async (userId: string): Promise<string> => {
+  const token = await githubAccessToken(userId);
+  if (!token) {
+    throw new Error('GitHub is not connected. Ask them to sign in again.');
+  }
+  return token;
+};
+
+// Runs git on the host, so nothing the sandbox controls may configure it: the
+// environment is rebuilt from nothing, global and system config are off, hooks
+// are off, and every repository handed to it is a scratch one made here. The
+// token travels only in this process's environment, scoped to github.com.
+export const hostGit = async ({
+  args,
+  cwd,
+  token,
+}: {
+  args: string[];
+  cwd: string;
+  token?: string;
+}): Promise<string> => {
+  const config = [
+    ['core.hooksPath', '/dev/null'],
+    ...(token
+      ? [
+          [
+            'http.https://github.com/.extraheader',
+            `Authorization: Basic ${Buffer.from(`x-access-token:${token}`).toString('base64')}`,
+          ],
+        ]
+      : []),
+  ];
   try {
-    const { stdout } = await sandbox.e2b.commands.run(command, {
-      ...(cwd ? { cwd } : {}),
-      timeoutMs: sandboxConfig.gitTimeout,
+    const { stdout } = await run('git', args, {
+      cwd,
+      timeout: sandboxConfig.gitTimeout,
+      maxBuffer: 16 * 1024 * 1024,
+      env: {
+        PATH: '/usr/local/bin:/usr/bin:/bin',
+        HOME: cwd,
+        GIT_CONFIG_GLOBAL: '/dev/null',
+        GIT_CONFIG_SYSTEM: '/dev/null',
+        GIT_TERMINAL_PROMPT: '0',
+        GIT_ALLOW_PROTOCOL: 'https',
+        GIT_CONFIG_COUNT: String(config.length),
+        ...Object.fromEntries(
+          config.flatMap(([key, value], index) => [
+            [`GIT_CONFIG_KEY_${index}`, key],
+            [`GIT_CONFIG_VALUE_${index}`, value],
+          ])
+        ),
+      },
     });
     return stdout.trim();
   } catch (error) {
-    if (error instanceof CommandExitError) {
-      throw new Error(
-        `git exited ${error.exitCode}: ${(error.stderr || error.stdout).trim()}`,
-        { cause: error }
-      );
-    }
-    throw error;
+    const detail =
+      error instanceof Error && 'stderr' in error
+        ? String(error.stderr).trim()
+        : String(error);
+    // biome-ignore lint/style/useErrorCause: the cause carries the command's environment handling; only git's own message is kept
+    throw new Error(`git failed: ${detail}`);
   }
 };
 
-// One credential window per sandbox at a time. Two overlapping operations
-// interleave badly: the first's cleanup resets the firewall while the second is
-// still pushing, and each one's window stays open for the other's duration.
-const windows = new Map<string, Promise<unknown>>();
+// Scratch space shares a filesystem with the thread directories, so a finished
+// repository can be renamed into one without copying, and sits outside every
+// directory a sandbox can see.
+export const withScratch = async <T>(
+  work: (scratch: string) => Promise<T>
+): Promise<T> => {
+  const parent = join(sandboxConfig.root, '.tmp');
+  await mkdir(parent, { recursive: true });
+  const scratch = await mkdtemp(join(parent, 'git-'));
+  try {
+    return await work(scratch);
+  } finally {
+    await rm(scratch, { force: true, recursive: true });
+  }
+};
 
-const serialize = async <T>({
+export const uniqueName = (prefix: string): string =>
+  `${prefix}${randomBytes(4).toString('hex')}`;
+
+// One network git operation per sandbox at a time: two would fight over the
+// same checkout.
+const queues = new Map<string, Promise<unknown>>();
+
+export const serialize = async <T>({
   key,
   work,
 }: {
   key: string;
   work: () => Promise<T>;
 }): Promise<T> => {
-  const next = (windows.get(key) ?? Promise.resolve()).then(work, work);
+  const next = (queues.get(key) ?? Promise.resolve()).then(work, work);
   const settled = next.then(
     () => undefined,
     () => undefined
   );
-  windows.set(key, settled);
+  queues.set(key, settled);
   try {
     return await next;
   } finally {
-    if (windows.get(key) === settled) {
-      windows.delete(key);
+    if (queues.get(key) === settled) {
+      queues.delete(key);
     }
   }
-};
-
-export const withCredential = async <T>({
-  operation,
-  sandbox,
-  userId,
-}: {
-  operation: () => Promise<T>;
-  sandbox: E2BSandbox;
-  userId: string;
-}): Promise<T> => {
-  const token = await githubAccessToken(userId);
-  if (!token) {
-    throw new Error('GitHub is not connected. Ask them to sign in again.');
-  }
-  return await serialize({
-    key: sandbox.e2b.sandboxId,
-    work: () =>
-      sandbox.retryOnDead(async () => {
-        try {
-          await sandbox.e2b.updateNetwork({
-            rules: {
-              'github.com': [
-                {
-                  transform: {
-                    headers: {
-                      Authorization: `Basic ${Buffer.from(`x-access-token:${token}`).toString('base64')}`,
-                    },
-                  },
-                },
-              ],
-            },
-          });
-        } catch {
-          // biome-ignore lint/style/useErrorCause: dropping the cause is the point; it can carry the token
-          throw new Error('Could not open the GitHub credential window.');
-        }
-        const outcome = await operation().then(
-          (value) => ({ ok: true as const, value }),
-          (error: unknown) => ({ ok: false as const, error })
-        );
-        // A failed drop leaves the token injected for everything in the
-        // sandbox, which is keyed on the thread and outlives this turn.
-        let dropped = false;
-        for (let attempt = 1; attempt <= 3 && !dropped; attempt++) {
-          try {
-            // biome-ignore lint/performance/noAwaitInLoops: retries are sequential
-            await sandbox.e2b.updateNetwork({ rules: {} });
-            dropped = true;
-          } catch (error) {
-            logger.error('[github] failed to drop the credential', {
-              attempt,
-              error,
-            });
-          }
-        }
-        if (!dropped) {
-          // Killing is the only way left to close the window; the next turn
-          // gets a fresh sandbox under the same id.
-          await sandbox.e2b.kill().catch((error: unknown) => {
-            logger.error('[github] failed to kill a credentialed sandbox', {
-              error,
-            });
-          });
-          throw new Error(
-            'Could not close the GitHub credential window, so the sandbox was discarded. Files in it are gone; check out the repository again.'
-          );
-        }
-        if (!outcome.ok) {
-          throw outcome.error;
-        }
-        return outcome.value;
-      }),
-  });
 };

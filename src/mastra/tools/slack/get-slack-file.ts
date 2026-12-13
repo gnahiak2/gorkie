@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import { fetchSlackFile } from '@chat-adapter/slack/api';
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
@@ -6,9 +8,8 @@ import { slack } from '../../chat/client';
 import { channelContext } from '../../lib/context';
 import { formatBytes } from '../../lib/media';
 import { spendSlackCall } from '../../lib/slack-budget';
-import { sh } from '../../lib/utils';
 import { input, output } from '../../types/tools/index';
-import { sandboxPath as p, requireSandbox } from '../../workspace';
+import { requireSandbox } from '../../workspace';
 import { downloadEmoji } from './emoji';
 import { assertReadableResource, assertSlackFileHost } from './utils';
 
@@ -47,6 +48,7 @@ export const getSlackFileTool = createTool({
   },
   execute: async ({ file, filename }, context) => {
     const sandbox = await requireSandbox(context.requestContext);
+    const { filesystem } = sandbox;
 
     if (/^:[^:]+:(?::skin-tone-[2-6]:)?$/.test(file.trim())) {
       return downloadEmoji({
@@ -88,59 +90,46 @@ export const getSlackFileTool = createTool({
       sanitized === '' || sanitized === '.' || sanitized === '..'
         ? 'slack-file'
         : sanitized;
-    const path = p('downloads', name);
-    await sandbox.retryOnDead(() => sandbox.e2b.files.makeDir(p('downloads')));
+    const path = join(sandbox.workingDirectory, 'downloads', name);
     const partPath = `${path}.part`;
-    const nextPath = `${path}.next`;
-    const mergePath = `${path}.merge`;
     const formatResult = (size: number) => ({
       path,
       filename: name,
       mimeType: fileInfo?.mimetype,
       size,
     });
-    const writeResponseBody = async (
-      body: ReadableStream<Uint8Array>,
-      targetPath: string
-    ) => {
+    const writeResponseBody = async ({
+      append,
+      body,
+    }: {
+      append: boolean;
+      body: ReadableStream<Uint8Array>;
+    }) => {
       let downloaded = 0;
-      // Not wrapped in retryOnDead: a ReadableStream is single-use, so a retry
-      // would re-pipe an already-locked stream (and double-count `downloaded`).
-      // A dead sandbox mid-download surfaces as an error; the next call resumes
-      // from the `.part` file instead.
-      await sandbox.e2b.files.write(
-        targetPath,
-        body.pipeThrough(
-          new TransformStream<Uint8Array, Uint8Array>({
-            transform(chunk, controller) {
+      const handle = await filesystem.openWrite({
+        append,
+        inputPath: partPath,
+      });
+      try {
+        await pipeline(
+          async function* () {
+            for await (const chunk of body) {
               throwIfAborted(context.abortSignal);
               downloaded += chunk.byteLength;
-              controller.enqueue(chunk);
-            },
-          })
-        ),
-        { signal: context.abortSignal, useOctetStream: true }
-      );
+              yield chunk;
+            }
+          },
+          handle.createWriteStream({ autoClose: false }),
+          { signal: context.abortSignal }
+        );
+      } finally {
+        await handle.close().catch(() => undefined);
+      }
       throwIfAborted(context.abortSignal);
       return downloaded;
     };
     const commitDownload = async () => {
-      await sandbox.retryOnDead(async () => {
-        await sandbox.e2b.files.remove(path).catch(() => undefined);
-        await sandbox.e2b.files.rename(partPath, path);
-        await sandbox.e2b.files.remove(nextPath).catch(() => undefined);
-        await sandbox.e2b.files.remove(mergePath).catch(() => undefined);
-      });
-    };
-    const mergeDownload = async () => {
-      const result = await sandbox.retryOnDead(() =>
-        sandbox.e2b.commands.run(
-          `cat ${sh(partPath)} ${sh(nextPath)} > ${sh(mergePath)} && mv ${sh(mergePath)} ${sh(partPath)} && rm -f ${sh(nextPath)}`
-        )
-      );
-      if (result.exitCode !== 0) {
-        throw new Error(`Failed to merge resumed download: ${result.stderr}`);
-      }
+      await filesystem.moveFile(partPath, path);
     };
     const fetchResponse = (resumeOffset?: number) => {
       const fetchWithRange = Object.assign(
@@ -176,39 +165,30 @@ export const getSlackFileTool = createTool({
         .then((size) => (Number.isFinite(size) && size >= 0 ? size : undefined))
         .catch(() => undefined));
 
-    const existingFinal = await sandbox
-      .retryOnDead(() => sandbox.e2b.files.getInfo(path))
-      .catch(() => undefined);
+    const existingFinal = (await filesystem.exists(path))
+      ? await filesystem.stat(path)
+      : undefined;
     if (expectedSize !== undefined && existingFinal?.size === expectedSize) {
       return formatResult(expectedSize);
     }
 
     if (expectedSize === 0) {
-      await sandbox.retryOnDead(() =>
-        sandbox.e2b.commands.run(`rm -f ${sh(path)} && : > ${sh(path)}`)
-      );
+      await filesystem.writeFile(path, '');
       return formatResult(expectedSize);
     }
 
-    const existingPart = await sandbox
-      .retryOnDead(() => sandbox.e2b.files.getInfo(partPath))
-      .catch(() => undefined);
-    const resumeAt = existingPart?.size ?? 0;
+    let resumeAt = (await filesystem.exists(partPath))
+      ? (await filesystem.stat(partPath)).size
+      : 0;
     if (expectedSize !== undefined && resumeAt === expectedSize) {
       await commitDownload();
       return formatResult(expectedSize);
     }
 
     if (expectedSize !== undefined && resumeAt > expectedSize) {
-      await sandbox.retryOnDead(() =>
-        sandbox.e2b.files.remove(partPath).catch(() => undefined)
-      );
+      await filesystem.deleteFile(partPath, { force: true });
+      resumeAt = 0;
     }
-
-    await sandbox.retryOnDead(async () => {
-      await sandbox.e2b.files.remove(nextPath).catch(() => undefined);
-      await sandbox.e2b.files.remove(mergePath).catch(() => undefined);
-    });
 
     const resumeOffset =
       expectedSize !== undefined && resumeAt < expectedSize ? resumeAt : 0;
@@ -222,18 +202,12 @@ export const getSlackFileTool = createTool({
       throw new Error('Slack file response did not include a body.');
     }
 
-    const downloadedSize = await writeResponseBody(
-      response.body,
-      resumeOffset > 0 ? nextPath : partPath
-    );
+    const downloadedSize = await writeResponseBody({
+      append: resumeOffset > 0,
+      body: response.body,
+    });
 
-    if (resumeOffset > 0) {
-      await mergeDownload();
-    }
-
-    const finalPart = await sandbox.retryOnDead(() =>
-      sandbox.e2b.files.getInfo(partPath)
-    );
+    const finalPart = await filesystem.stat(partPath);
     if (expectedSize !== undefined && finalPart.size !== expectedSize) {
       throw new Error(
         `Downloaded ${formatBytes(finalPart.size)} but expected ${formatBytes(expectedSize)}.`

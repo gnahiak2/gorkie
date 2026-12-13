@@ -1,11 +1,11 @@
+import { join } from 'node:path';
 import { readResponseWithSizeLimit } from '@ai-sdk/provider-utils';
 import type { RequestContext } from '@mastra/core/request-context';
-import type { E2BSandbox } from '@mastra/e2b';
 import { slack } from '../../chat/client';
 import { emoji, image } from '../../config';
 import { viewableImageType } from '../../lib/media';
 import { spendSlackCall } from '../../lib/slack-budget';
-import { sandboxPath } from '../../workspace';
+import type { GorkieSandbox } from '../../workspace/sandbox';
 
 let cachedList:
   | { entries: Record<string, string>; expiresAt: number }
@@ -20,7 +20,7 @@ export async function downloadEmoji({
 }: {
   shortcode: string;
   filename?: string;
-  sandbox: E2BSandbox;
+  sandbox: GorkieSandbox;
   requestContext: RequestContext;
   signal?: AbortSignal;
 }) {
@@ -90,13 +90,8 @@ export async function downloadEmoji({
     sanitized === '' || sanitized === '.' || sanitized === '..'
       ? 'slack-emoji'
       : sanitized;
-  const path = sandboxPath('downloads', savedName);
-  await sandbox.retryOnDead(async () => {
-    await sandbox.e2b.files.makeDir(sandboxPath('downloads'));
-    await sandbox.e2b.files.write(path, new Uint8Array(bytes).buffer, {
-      signal,
-    });
-  });
+  const path = join(sandbox.workingDirectory, 'downloads', savedName);
+  await sandbox.filesystem.writeFile(path, bytes);
   return {
     path,
     filename: savedName,

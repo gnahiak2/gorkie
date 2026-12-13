@@ -62,10 +62,8 @@ export const uploadEmojiTool = createTool({
       if (!path) {
         throw new Error('Pass path to upload a new emoji.');
       }
-      const sandbox = await requireSandbox(context.requestContext);
-      const bytes = await sandbox.retryOnDead(() =>
-        sandbox.e2b.files.read(path, { format: 'bytes' })
-      );
+      const { filesystem } = await requireSandbox(context.requestContext);
+      const bytes = Buffer.from(await filesystem.readFile(path));
       const form = new FormData();
       form.set('name', name);
       form.set(

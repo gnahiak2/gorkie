@@ -7,12 +7,12 @@ import {
   WORKSPACE_TOOLS,
   Workspace,
 } from '@mastra/core/workspace';
-import { E2BSandbox } from '@mastra/e2b';
 import { sandbox as config } from '../config';
 import { channelContext } from '../lib/context';
 import { logger } from '../lib/logger';
-import { E2BFilesystem } from './filesystem';
-import { createSandbox } from './sandbox';
+import { evictDisk } from './disk';
+import { runningJobs } from './jobs';
+import { GorkieSandbox } from './sandbox';
 import {
   DELETE_FILE,
   EDIT_FILE,
@@ -27,6 +27,8 @@ import {
 } from './tool-names';
 
 const reached = new WeakSet<RequestContext>();
+const live = new Map<string, GorkieSandbox>();
+let sweeping = false;
 
 export function usedSandbox(requestContext: RequestContext): boolean {
   return reached.has(requestContext);
@@ -34,7 +36,7 @@ export function usedSandbox(requestContext: RequestContext): boolean {
 
 export async function requireSandbox(
   requestContext: RequestContext
-): Promise<E2BSandbox> {
+): Promise<GorkieSandbox> {
   // Without a thread the `sandbox` resolver hands back the shared
   // `__unscoped__` scratch sandbox, which a tool must never run commands in.
   if (!channelContext(requestContext).threadId) {
@@ -47,42 +49,42 @@ export async function requireSandbox(
     throw new Error('No sandbox available.');
   }
   await sandbox.ensureRunning();
+  sandbox.lastUsedAt = Date.now();
   return sandbox;
 }
 
 export async function getSandbox(
   requestContext: RequestContext
-): Promise<E2BSandbox | undefined> {
+): Promise<GorkieSandbox | undefined> {
   const sandbox = await workspace.resolveSandbox({ requestContext });
-  if (!(sandbox instanceof E2BSandbox)) {
+  if (!(sandbox instanceof GorkieSandbox)) {
     return;
   }
   reached.add(requestContext);
   return sandbox;
 }
 
-// Mastra skips the `sandbox` output processor on an aborted or thrown turn, so
-// `onAbort`/`onError` call this too, or the sandbox stays live until its own
-// timeout.
-export async function pauseSandbox(
-  requestContext: RequestContext
-): Promise<void> {
-  if (!usedSandbox(requestContext)) {
-    return;
-  }
-  const { threadId } = channelContext(requestContext);
-  try {
-    const sandbox = await getSandbox(requestContext);
-    await sandbox?.retryOnDead(() => sandbox.e2b.pause());
-  } catch (error) {
-    logger.debug('[sandbox] failed to pause', { error });
-  }
-  if (threadId) {
-    workspace.clearSandboxCache(threadId);
-  }
+export function forgetSandbox(threadId: string): void {
+  live.delete(threadId);
+  workspace.clearSandboxCache(threadId);
 }
 
-export { sandboxPath } from './path';
+async function sweep(): Promise<void> {
+  const idle = [...live].filter(
+    ([threadId, sandbox]) =>
+      Date.now() - sandbox.lastUsedAt > config.idleMs &&
+      runningJobs(threadId) === 0
+  );
+  for (const [threadId, sandbox] of idle) {
+    forgetSandbox(threadId);
+    // biome-ignore lint/performance/noAwaitInLoops: one sandbox at a time
+    await sandbox._destroy();
+  }
+  await evictDisk(
+    new Set([...live.values()].map(({ workingDirectory }) => workingDirectory))
+  );
+}
+
 export { codeModeToolNames, workspaceToolNames } from './tool-names';
 
 export const workspace: Workspace = new Workspace({
@@ -93,18 +95,25 @@ export const workspace: Workspace = new Workspace({
     // Mastra can resolve workspace instructions before a thread is bound, and
     // a scheduled or idle wake may arrive without channel context. Throwing
     // here fails the turn on every fallback model.
-    return createSandbox(threadId ?? '__unscoped__');
+    const key = threadId ?? '__unscoped__';
+    const sandbox = new GorkieSandbox(key);
+    live.set(key, sandbox);
+    if (!sweeping) {
+      sweeping = true;
+      setInterval(() => {
+        sweep().catch((error: unknown) =>
+          logger.warn('[sandbox] sweep failed', { error })
+        );
+      }, config.sweepMs).unref();
+    }
+    return sandbox;
   },
   filesystem: async ({ requestContext }) => {
     const sandbox = await getSandbox(requestContext);
     if (!sandbox) {
-      throw new Error('No E2B sandbox available for filesystem.');
+      throw new Error('No sandbox available for filesystem.');
     }
-
-    return new E2BFilesystem({
-      sandbox,
-      basePath: config.workdir,
-    });
+    return sandbox.filesystem;
   },
   sandboxCacheKey: ({ requestContext }) =>
     channelContext(requestContext).threadId ?? '__unscoped__',

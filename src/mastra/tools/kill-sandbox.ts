@@ -2,7 +2,7 @@ import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { channelContext } from '../lib/context';
 import { logger } from '../lib/logger';
-import { getSandbox, workspace } from '../workspace';
+import { forgetSandbox, getSandbox } from '../workspace';
 import { forgetJobs } from '../workspace/jobs';
 
 export const killSandboxTool = createTool({
@@ -34,16 +34,9 @@ export const killSandboxTool = createTool({
       throw new Error('No sandbox available.');
     }
     logger.warn('[sandbox] killing on request', { threadId, reason });
-    // Both calls go to E2B's API rather than into the VM, so they work when
-    // the VM itself has stopped answering. An attached `destroy()` would list
-    // processes inside the VM first and hang.
-    if (sandbox.sandboxId) {
-      await sandbox.e2b.kill();
-    } else {
-      await sandbox.destroy();
-    }
-    workspace.clearSandboxCache(threadId);
+    forgetSandbox(threadId);
     forgetJobs(threadId);
+    await sandbox.wipe();
     return { killed: true };
   },
 });

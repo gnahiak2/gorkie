@@ -20,5 +20,7 @@ if BINARY_PATH=$(python3 -c "from cloakbrowser.download import ensure_binary; pr
   export AGENT_BROWSER_ARGS="$(cat "$STEALTH_CACHE")"
 else
   echo "[agent-browser] CloakBrowser binary resolve failed, falling back to the non-stealth browser. See /tmp/cloakbrowser-wrapper.log" >&2
+  # The image installs Chrome outside any HOME, which is per thread here.
+  [ -x /opt/agent-browser-home/chrome/chrome ] && export AGENT_BROWSER_EXECUTABLE_PATH=/opt/agent-browser-home/chrome/chrome
 fi
 exec agent-browser-real "$@"

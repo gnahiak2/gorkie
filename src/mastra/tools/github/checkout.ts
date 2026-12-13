@@ -1,11 +1,21 @@
+import { rename } from 'node:fs/promises';
+import { join } from 'node:path';
 import { createTool } from '@mastra/core/tools';
 import { githubAccessToken } from '../../lib/github';
 import { repoAccess } from '../../lib/github/api';
-import { sh } from '../../lib/utils';
 import { branchSchema, repositorySchema } from '../../types';
 import { input } from '../../types/tools/index';
 import { requireSandbox } from '../../workspace';
-import { clonePath, git, withCredential } from './git';
+import { runWithLimits } from '../../workspace/limits';
+import {
+  clonePath,
+  hostGit,
+  requireToken,
+  sandboxGit,
+  serialize,
+  uniqueName,
+  withScratch,
+} from './git';
 
 // Anything not positively confirmed public, including a missing token or a
 // failed lookup, is treated as private so it stays gated and credentialed.
@@ -38,8 +48,8 @@ export const checkoutTool = ({
     },
     description:
       'Clone a repository into the sandbox and check out a branch, so you can build, test, and edit across many files. Required before github_push_branch: pushing needs the repo present in the sandbox first. Safe to run again.',
-    // Only a private clone opens the github.com credential window on the
-    // sandbox; a public repo clones anonymously.
+    // Only a private clone uses the person's credential on the host; a public
+    // repo clones anonymously.
     requireApproval: approval
       ? async ({ repository }) =>
           (await checkoutAccess({ repository, userId })).private
@@ -56,34 +66,112 @@ export const checkoutTool = ({
     }),
     execute: async ({ repository, branch }, context) => {
       const sandbox = await requireSandbox(context.requestContext);
-      const path = clonePath(repository);
+      const { filesystem } = sandbox;
+      const path = clonePath({ repository, sandbox });
       const remote = `https://github.com/${repository}.git`;
 
       const access = await checkoutAccess({ repository, userId });
 
-      const clone = async () => {
-        await git({
-          // Not blobless: later git ops would lazy-fetch blobs outside the
-          // credential window, which fails on a private repo.
-          command: `test -d ${sh(`${path}/.git`)} || git clone --depth 50 ${sh(remote)} ${sh(path)}`,
-          sandbox,
-        });
-        // A reused clone may be on a branch from an earlier call, so the
-        // default branch is fetched and checked out explicitly too.
-        const target = branch
-          ? sh(branch)
-          : '"$(git symbolic-ref --short refs/remotes/origin/HEAD | sed s@^origin/@@)"';
-        await git({
-          command: `target=${target} && git fetch ${sh(remote)} "$target" && git checkout -B "$target" FETCH_HEAD`,
-          cwd: path,
-          sandbox,
-        });
-        return await git({ command: 'git rev-parse HEAD', cwd: path, sandbox });
-      };
-
-      const sha = access.private
-        ? await withCredential({ operation: clone, sandbox, userId })
-        : await clone();
+      const sha = await runWithLimits({
+        requestContext: context.requestContext,
+        work: () =>
+          serialize({
+            key: sandbox.id,
+            work: async () => {
+              const token = access.private
+                ? await requireToken(userId)
+                : undefined;
+              if (!(await filesystem.exists(join(path, '.git')))) {
+                await withScratch(async (scratch) => {
+                  // Not blobless: later git ops run in the sandbox, which has
+                  // no credential to lazy-fetch blobs of a private repo.
+                  await hostGit({
+                    args: [
+                      'clone',
+                      '--depth=50',
+                      ...(branch ? [`--branch=${branch}`] : []),
+                      '--',
+                      remote,
+                      'repo',
+                    ],
+                    cwd: scratch,
+                    token,
+                  });
+                  // Only the leaf of a fixed path under the thread directory
+                  // is touched, and rename never follows it.
+                  await rename(join(scratch, 'repo'), path);
+                });
+                return await sandboxGit({
+                  args: ['rev-parse', 'HEAD'],
+                  cwd: path,
+                  sandbox,
+                });
+              }
+              // A reused clone may be on a branch from an earlier call, so the
+              // target is fetched and checked out explicitly.
+              const target =
+                branch ??
+                branchSchema.parse(
+                  (
+                    await sandboxGit({
+                      args: [
+                        'symbolic-ref',
+                        '--short',
+                        'refs/remotes/origin/HEAD',
+                      ],
+                      cwd: path,
+                      sandbox,
+                    })
+                  ).replace(/^origin\//, '')
+                );
+              const handoff = join(
+                sandbox.workingDirectory,
+                uniqueName('.fetch-')
+              );
+              await withScratch(async (scratch) => {
+                await hostGit({
+                  args: ['init', '--bare', 'repo'],
+                  cwd: scratch,
+                });
+                await hostGit({
+                  args: [
+                    '--git-dir=repo',
+                    'fetch',
+                    '--depth=50',
+                    '--',
+                    remote,
+                    `+refs/heads/${target}:refs/heads/fetched`,
+                  ],
+                  cwd: scratch,
+                  token,
+                });
+                await rename(join(scratch, 'repo'), handoff);
+              });
+              try {
+                await sandboxGit({
+                  args: ['fetch', '--', handoff, 'refs/heads/fetched'],
+                  cwd: path,
+                  sandbox,
+                });
+                await sandboxGit({
+                  args: ['checkout', '-B', target, 'FETCH_HEAD'],
+                  cwd: path,
+                  sandbox,
+                });
+              } finally {
+                await filesystem.rmdir(handoff, {
+                  force: true,
+                  recursive: true,
+                });
+              }
+              return await sandboxGit({
+                args: ['rev-parse', 'HEAD'],
+                cwd: path,
+                sandbox,
+              });
+            },
+          }),
+      });
 
       return {
         path,

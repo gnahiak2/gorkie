@@ -1,7 +1,7 @@
 # gorkie
 
 This project is a customizable AI assistant for Slack, built on Bun,
-TypeScript, Mastra channels, Chat SDK's Slack adapter in Socket Mode, E2B
+TypeScript, Mastra channels, Chat SDK's Slack adapter in Socket Mode, bubblewrap
 sandboxes, Postgres, and Mastra observability stored in Postgres.
 
 ## CRITICAL: Load the `mastra` skill first
@@ -42,7 +42,9 @@ One Mastra `Agent` (`orchestrator`) serves Slack through Mastra's built-in
 Channels owns Socket Mode, streaming, live tool widgets, typing
 status, thread-history backfill, and `MastraStateAdapter`.
 
-The agent brain runs on the host. Code execution runs in a per-thread **E2B** sandbox (isolated cloud Linux VM). Model keys, Slack tokens, and DB credentials live on the host and never enter the sandbox.
+The agent brain runs on the host. Code execution runs in a per-thread **bubblewrap** sandbox: Mastra's `LocalSandbox` with `isolation: 'bwrap'` over one directory per Slack thread under `SANDBOX_ROOT` (`src/mastra/workspace/sandbox.ts`). Each command gets its own pid namespace, a fresh `/proc`, a tmpfs `/tmp` and read-only system paths, with an empty environment: model keys, Slack tokens, and DB credentials live on the host and never enter the sandbox. Host-side reads and writes of sandbox files go through a contained `LocalFilesystem` (`workspace/filesystem.ts`), never raw `fs`, because the sandbox can plant symlinks. GitHub network git runs on the host from scratch repositories (`docs/brokered-git.md`).
+
+Every thread's sandbox processes share one cgroup (`workspace/limits.ts`): 50% of one CPU, 1 GB RAM, no swap, a pids cap (`sandbox.limits` in `config.ts`). Commands run for a user in `MODERATORS` are exempt, decided per command from the requesting Slack user; an unknown user is limited. If the cgroup cannot be set up, a limited command fails rather than running unconfined. The sandbox shares the host network, an accepted risk: it can reach the unauthenticated Mastra API and the Docker network (see `TODO.md`).
 
 Storage is **Postgres** for agent memory and channel state. Long-term memory uses
 thread-scoped **Observational Memory**.
@@ -67,7 +69,7 @@ those events.
 
 ## Boundaries
 
-- Never run user/agent code on the host. E2B sandbox only; nothing else touches our OS.
+- Never run user/agent code outside the bwrap sandbox. Nothing agent-controlled touches the host OS, and no host git ever reads a sandbox repository's config or hooks.
 - Never put secrets (model keys, Slack tokens, DB creds) into the sandbox.
 - Never hand-roll what channels already does (streaming, history fetch, multi-user prefixes). Control it through `handlers`, `threadContext`, and subscription state.
 - Never read `process.env` outside `src/env.ts`.

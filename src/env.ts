@@ -40,7 +40,12 @@ export const env = createEnv({
 
     DATABASE_URL: z.url(),
 
-    E2B_API_KEY: z.string().min(1),
+    // Parent directory of every per-thread sandbox directory. Defaults to
+    // `<PROJECT_ROOT>/.sandbox`; in Docker it is a dedicated volume.
+    SANDBOX_ROOT: z.string().min(1).optional(),
+    // cgroup v2 directory with the cpu, memory and pids controllers enabled for
+    // children. Unset, the bot bootstraps one beside its own cgroup.
+    SANDBOX_CGROUP_ROOT: z.string().min(1).optional(),
 
     CREDENTIALS_KEY: z
       .base64()

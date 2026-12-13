@@ -40,20 +40,14 @@ export const viewImageTool = createTool({
     ],
   }),
   execute: async ({ path }, context) => {
-    const sandbox = await requireSandbox(context.requestContext);
-    const stat = await sandbox.retryOnDead(() =>
-      sandbox.e2b.files.getInfo(path)
-    );
+    const { filesystem } = await requireSandbox(context.requestContext);
+    const stat = await filesystem.stat(path);
     if (stat.size > image.maxViewBytes) {
       throw new Error(
         `${path} is ${Math.round(stat.size / 1_000_000)}MB, too large to view inline.`
       );
     }
-    const bytes = Buffer.from(
-      await sandbox.retryOnDead(() =>
-        sandbox.e2b.files.read(path, { format: 'bytes' })
-      )
-    );
+    const bytes = Buffer.from(await filesystem.readFile(path));
     const mediaType = viewableImageType(bytes);
     if (!mediaType) {
       throw new Error(

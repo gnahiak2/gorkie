@@ -1,40 +1,41 @@
 # Brokered git credentials in the sandbox
 
-The sandbox holds no GitHub token. `github_checkout` and `github_push_branch` borrow one at the E2B firewall for the length of a single git command: the rule injects `Authorization: Basic base64(x-access-token:TOKEN)` on egress to `github.com`, so the remote URL stays clean and nothing lands in `.git/config`.
+The sandbox holds no GitHub token. `github_checkout` and `github_push_branch` do the network half of git on the host, with the person's token present only in the environment of that one host `git` process, scoped to `https://github.com/` through `http.<url>.extraheader` (`Authorization: Basic base64(x-access-token:TOKEN)`). Nothing is written to `.git/config`, and the sandbox never sees the header.
 
-Ported from [`vercel-labs/eve-software-factory-template`](https://github.com/vercel-labs/eve-software-factory-template) at commit `0d630a2`.
+Ported from [`vercel-labs/eve-software-factory-template`](https://github.com/vercel-labs/eve-software-factory-template) at commit `0d630a2`, then reworked: the credential is no longer injected by a network firewall, because the sandbox is a local bubblewrap process rather than a VM behind one.
 
 ## Code
 
 | gorkie | eve |
 | --- | --- |
-| `tools/github/git-remote.ts` | `agent/lib/github/git-remote.ts` |
+| `tools/github/git.ts` | `agent/lib/github/git-remote.ts` |
 | `tools/github/checkout.ts` | `agent/subagents/*/tools/checkout_branch.ts` |
 | `tools/github/push.ts` | `agent/subagents/implementer/tools/push_branch.ts` |
 | `tools/github/approval.ts` | `agent/lib/github/approval.ts` |
 | `tools/github/index.ts` | `agent/extensions/github.ts` |
 
-Two deliberate differences. eve clones once at template build so its checkout tool only fetches; gorkie has no bootstrap step, so `github_checkout` clones or fetches and is safe to re-run. eve serves one repository from one directory; gorkie derives `/home/user/<repo>` per repository.
+`github_checkout` clones or fetches and is safe to re-run; gorkie derives `<thread directory>/<owner>__<repo>` per repository. eve's approval policies key on trusted, autonomous, and schedule callers, which gorkie has no equivalent of: every turn is one attended person acting with their own credential, so the only axis is their App Home preset.
 
-eve's approval policies key on trusted, autonomous, and schedule callers, which gorkie has no equivalent of: every turn is one attended person acting with their own credential, so the only axis is their App Home preset.
+## Why the host never runs git inside a sandbox repository
+
+A repository in the sandbox is attacker-controlled: its `.git/config` can set `core.fsmonitor`, `core.sshCommand`, `credential.helper`, `url.*.insteadOf` and more, any of which runs a command or redirects the credential. So host git never gets a `cwd` or `--git-dir` inside a sandbox directory. Every host git process runs with an environment built from nothing (`GIT_CONFIG_GLOBAL` and `GIT_CONFIG_SYSTEM` at `/dev/null`, `core.hooksPath=/dev/null`, `GIT_ALLOW_PROTOCOL=https`, a scratch `HOME`) in a scratch directory under `SANDBOX_ROOT/.tmp`, which no sandbox can see.
+
+- **Clone:** `git clone --depth=50` into the scratch directory, then `rename` onto `<thread directory>/<owner>__<repo>`. Only the leaf of a fixed path is touched, and rename does not follow it.
+- **Re-checkout:** the target branch is fetched into a scratch bare repository, which is renamed into the thread directory as `.fetch-<random>`. The sandbox then runs `git fetch ./.fetch-... refs/heads/fetched` and `git checkout -B <branch> FETCH_HEAD` itself, with no credential, and the directory is removed.
+- **Push:** the sandbox resolves `refs/heads/<branch>` to a commit id (validated as a hex id). A scratch bare repository gets `objects/info/alternates` pointing at the checkout's object store, resolved through the contained filesystem, plus a copy of `.git/shallow`. Objects are read as data only. `git --git-dir=<scratch> push <url> <sha>:refs/heads/<branch>` then runs with the header. A shallow rejection runs `fetch --unshallow` in the scratch repository and retries.
+
+Local git inside the sandbox (status, commit, branch) is unchanged. `/etc/gitconfig` disables hook paths system-wide in the Docker image as a belt: hooks only ever run inside bubblewrap.
 
 ## Verified
 
-Against `gorkie-workspace:2.0` and a real private repository:
+By the offline probe in the change that introduced this design (no GitHub credential involved): a sandbox repository with `core.fsmonitor`, `core.sshCommand` and a `pre-push` hook set, whose objects were read by a host scratch repository through alternates, ran none of them on the host, and the commit was visible through the alternates.
 
-- A clone with no `github.com` rule fails (`could not read Username`); with the rule it succeeds.
-- `git push` authenticates, and `.git/config` and the sandbox environment hold no credential.
-- Clearing the rule mid-run revokes access immediately.
-- Re-running checkout reuses the existing clone and fetches a branch that exists only on the remote.
+Not verified: a real clone, fetch and push against a private repository with a device-flow token. Do this on first deploy.
 
-Git never sees the header the firewall adds: a failing clone, a `GIT_TRACE_CURL=1` run producing 3.7MB of trace, and `curl -v` all come back with nothing credential-shaped, so git output needs no scrubbing before it is quoted back.
-
-`Bearer` returns 401 from GitHub's git endpoint, so the header must be `Basic`. Git trusts E2B's interception CA with no extra configuration, so `GIT_SSL_CAINFO` is unnecessary. `GIT_TERMINAL_PROMPT: '0'` is set in `sandboxEnv()` so a 401 fails instead of blocking on a username prompt until the sandbox times out.
-
-Tested with a `gho_` token from the `gh` CLI rather than a `ghu_` device-flow token. Both are user access tokens presented the same way, but worth reconfirming on the first real device-flow push.
+`Bearer` returns 401 from GitHub's git endpoint, so the header must be `Basic`. `GIT_TERMINAL_PROMPT=0` is set so a 401 fails instead of waiting for a username prompt.
 
 ## Residual risk
 
-This protects the token, not the repository. While the rule is live, anything running in the sandbox can make authenticated git requests to github.com, not only the command intended. The bound is the person's own GitHub App installation. General egress stays open throughout, so repository contents can still leave, which is inherent to running an agent that installs dependencies and runs tests.
+This protects the token, not the repository. The sandbox keeps general network egress, so repository contents can leave, which is inherent to running an agent that installs dependencies and runs tests. A checkout also outlives the turn in a directory the whole thread shares, so anyone in that thread can later read the code it pulled down.
 
-A checkout also outlives the turn in a sandbox the whole thread shares, so anyone in that thread can later read the code it pulled down.
+The token sits in the bot's process memory and in the environment of a short-lived host `git` child. Sandboxes cannot see either: their pid namespace hides the process and `/proc` is a fresh mount.

@@ -7,6 +7,7 @@ import { sandbox as config } from '../config';
 import { channelContext } from '../lib/context';
 import { requireSandbox, workspace } from './index';
 import { runningJobs, trackJob } from './jobs';
+import { runWithLimits } from './limits';
 import { EXECUTE_COMMAND, GET_PROCESS_OUTPUT } from './tool-names';
 
 type WorkspaceTools = Awaited<ReturnType<typeof createWorkspaceTools>>;
@@ -45,14 +46,18 @@ function runWithAutoBackground({
     }
     const sandbox = await requireSandbox(requestContext);
     const parsed = commandInput.parse(input);
-    const started = await execute(
-      {
-        ...parsed,
-        background: true,
-        timeout: parsed.timeout ?? config.executionTimeout / 1000,
-      },
-      context
-    );
+    const started = await runWithLimits({
+      requestContext,
+      work: () =>
+        execute(
+          {
+            ...parsed,
+            background: true,
+            timeout: parsed.timeout ?? config.executionTimeout / 1000,
+          },
+          context
+        ),
+    });
     const pid = /PID: ([^)]+)\)/.exec(String(started))?.[1];
     const handle = pid ? await sandbox.processes?.get(pid) : undefined;
     if (!(handle && threadId)) {

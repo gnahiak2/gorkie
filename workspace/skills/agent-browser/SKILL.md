@@ -75,7 +75,7 @@ find ~/.agent-browser -maxdepth 1 \( -name '*.sock' -o -name '*.pid' \) -delete 
 
 Then retry once with a fresh session. If it hangs again, stop and report it instead of looping.
 
-This sandbox also **persists across turns in the thread**, so a session left open (never `close`d) can carry a live Chrome process into the next turn and cause this same hang later. Always `agent-browser close --session <name>` when you're done with a session, not just when you hit an error.
+Every command in this sandbox runs in its own process space, and the daemon and Chrome it started are killed when that command ends. A session therefore does not carry over between `execute_command` calls: run the whole browse (open, snapshot, interact, screenshot, close) inside one command (a script). Always `agent-browser close --session <name>` before the command ends.
 
 ## Observability Dashboard
 

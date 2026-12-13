@@ -34,7 +34,7 @@ import { delegatedTools } from '../processors/delegated-tools';
 import { lowQuota } from '../processors/low-quota';
 import { mcpStatus } from '../processors/mcp-status';
 import { progress } from '../processors/progress';
-import { sandbox } from '../processors/sandbox';
+import { releaseSandbox, sandbox } from '../processors/sandbox';
 import { tokenUsage } from '../processors/token-usage';
 import { moveToolImages } from '../processors/tool-media';
 import { turnFooter } from '../processors/turn-footer';
@@ -46,7 +46,7 @@ import { agentModel, summarizer as summarizerModel } from '../providers';
 import { workspaceCodeModePrompt } from '../tools/code-mode/slack';
 import { githubTools } from '../tools/github';
 import { deferredTools, orchestratorTools } from '../tools/toolsets';
-import { pauseSandbox, workspace } from '../workspace';
+import { workspace } from '../workspace';
 import { exploreAgent } from './explore';
 import { researchAgent } from './research';
 
@@ -107,7 +107,7 @@ const orchestrator = new Agent({
     stopWhen: [toolCall('skip'), toolCall('wait')],
     autoResumeSuspendedTools: true,
     // The notice goes first: on a restart the drain deadline can pass while a
-    // busy sandbox is still pausing, and then the person hears nothing.
+    // busy sandbox is still stopping, and then the person hears nothing.
     onAbort: async () => {
       const { threadId } = channelContext(requestContext);
       if (
@@ -125,10 +125,10 @@ const orchestrator = new Agent({
             })
           );
       }
-      await pauseSandbox(requestContext);
+      await releaseSandbox(requestContext);
     },
     onError: async () => {
-      await pauseSandbox(requestContext);
+      await releaseSandbox(requestContext);
     },
   }),
   workspace,

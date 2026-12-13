@@ -1,14 +1,21 @@
+import { join } from 'node:path';
 import { env } from '@/env';
 export const sandbox = {
-  template: 'gorkie-workspace:2.0',
+  root: env.SANDBOX_ROOT ?? join(env.PROJECT_ROOT, '.sandbox'),
   executionTimeout: 15 * 60 * 1000,
   autoBackgroundMs: 2 * 60 * 1000,
   maxJobs: 3,
-  timeout: 16 * 60 * 1000,
-  // A cold clone or a large push runs well past E2B's 60s request default, and
-  // a timeout there retries the whole clone inside the credential window.
   gitTimeout: 5 * 60 * 1000,
-  workdir: '/home/user',
+  // Applies to every command of a thread's sandbox, background ones included.
+  // Users in MODERATORS are exempt.
+  limits: { cpuQuotaPercent: 50, memoryBytes: 1024 ** 3, pids: 512 },
+  // An in-memory sandbox idle this long is destroyed; its files stay on disk.
+  idleMs: 30 * 60 * 1000,
+  sweepMs: 5 * 60 * 1000,
+  // Thread directories unused this long are deleted, oldest first once the
+  // total passes maxDiskBytes. There is no hard per-thread disk quota.
+  retainMs: 7 * 24 * 60 * 60 * 1000,
+  maxDiskBytes: 50 * 1024 ** 3,
 };
 
 export const upload = {
