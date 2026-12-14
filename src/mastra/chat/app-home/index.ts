@@ -1,6 +1,5 @@
 import { logger } from '../../lib/logger';
 import { chat } from '../instance';
-import { registerConnect, registerSettings } from './github';
 import { registerCustomInstructions } from './instructions';
 import { registerMCPServers } from './mcp';
 import { registerScheduledTasks } from './scheduled-tasks';
@@ -13,8 +12,6 @@ export function registerAppHome(): void {
     )
   );
   registerCustomInstructions();
-  registerConnect();
-  registerSettings();
   registerMCPServers();
   registerScheduledTasks();
 }

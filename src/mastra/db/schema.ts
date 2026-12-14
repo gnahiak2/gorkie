@@ -1,5 +1,4 @@
 import {
-  boolean,
   index,
   integer,
   pgTable,
@@ -8,23 +7,7 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
-import type {
-  GitHubPermission,
-  LimitKind,
-  ModerationAction,
-  ToolPermission,
-} from '../types';
-
-export const githubCredentials = pgTable('github_credentials', {
-  userId: text('user_id').primaryKey(),
-  login: text('login').notNull(),
-  token: text('token').notNull(),
-  refreshToken: text('refresh_token'),
-  expiresAt: timestamp('expires_at', { withTimezone: true }),
-  createdAt: timestamp('created_at', { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+import type { LimitKind, ModerationAction, ToolPermission } from '../types';
 
 export const mcpServers = pgTable(
   'mcp_servers',
@@ -47,8 +30,6 @@ export const mcpServers = pgTable(
 export const userSettings = pgTable('user_settings', {
   userId: text('user_id').primaryKey(),
   instructions: text('instructions'),
-  githubPermission: text('github_permission').$type<GitHubPermission>(),
-  githubThreads: boolean('github_threads'),
   updatedAt: timestamp('updated_at', { withTimezone: true })
     .notNull()
     .defaultNow(),

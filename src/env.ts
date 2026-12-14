@@ -54,10 +54,6 @@ export const env = createEnv({
           'CREDENTIALS_KEY must be 32 bytes, base64 encoded. Generate one with: openssl rand -base64 32',
       }),
 
-    GITHUB_APP_SLUG: z.string().min(1),
-    GITHUB_APP_CLIENT_ID: z.string().min(1),
-    GITHUB_APP_CLIENT_SECRET: z.string().min(1),
-
     EXA_API_KEY: z.string().min(1),
 
     EMOJI_PROXY_TOKEN: z.string().min(1).optional(),

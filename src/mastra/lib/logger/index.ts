@@ -5,9 +5,9 @@ const SENSITIVE_FIELDS = [
   'requestObject',
   'responseHeaders',
   'responseBody',
-  // Octokit RequestError carries the outgoing request (with client_secret and
-  // refresh_token) as a top-level `request` property that its own redaction
-  // misses. Censor the whole thing, plus the raw fields wherever they surface.
+  // Some SDK errors carry the outgoing request (with a client secret or refresh
+  // token) as a top-level `request` property that their own redaction misses.
+  // Censor the whole thing, plus the raw fields wherever they surface.
   'request',
   'client_secret',
   'refresh_token',

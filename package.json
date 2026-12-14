@@ -25,7 +25,6 @@
   "dependencies": {
     "@ai-sdk/provider-utils": "^5.0.26",
     "@chat-adapter/slack": "^4.44.0",
-    "@github-tools/sdk": "^1.11.1",
     "@json-render/chat": "0.22.0",
     "@mastra/core": "1.82.0",
     "@mastra/deployer": "^1.82.0",
@@ -35,8 +34,6 @@
     "@mastra/observability": "^1.23.1",
     "@mastra/pg": "^1.35.0",
     "@mastra/server": "^1.82.0",
-    "@octokit/oauth-methods": "^6.0.4",
-    "@octokit/request": "^10.0.15",
     "@slack/web-api": "^8.1.1",
     "@t3-oss/env-core": "^0.13.11",
     "@vercel/connect": "^2.0.4",

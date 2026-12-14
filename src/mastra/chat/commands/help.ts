@@ -11,7 +11,7 @@ export const commandList = (userId: string) =>
     ...list([
       ['!help', 'show this list'],
       ['!limits', 'see how much of your usage limits you have used'],
-      ['!connections', 'your MCP servers, integrations and GitHub'],
+      ['!connections', 'your MCP servers'],
     ]),
     '',
     '*In a thread only:*',
@@ -31,7 +31,7 @@ export const commandList = (userId: string) =>
         ]
       : []),
     '',
-    'To ask me something, mention me. Custom instructions, GitHub, MCP servers and scheduled tasks live in the *Home* tab.',
+    'To ask me something, mention me. Custom instructions, MCP servers and scheduled tasks live in the *Home* tab.',
   ].join('\n');
 
 export const help: SharedCommand = async ({ userId }) =>

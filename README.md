@@ -133,9 +133,9 @@ systemd-run --user --scope -p Delegate=yes bun run dev
 ```
 
 In Docker the entrypoint prepares `SANDBOX_CGROUP_ROOT`, which needs the
-relaxed security options in `docker-compose.yml`. GitHub network operations run
-on the host, so the sandbox never holds a token: see
-[docs/brokered-git.md](./docs/brokered-git.md).
+relaxed security options in `docker-compose.yml`. The sandbox shares the host
+network, so a public repository clones with plain `git` inside it, and no
+credential ever enters the sandbox.
 
 ### Local Postgres database
 
@@ -157,10 +157,7 @@ including `mastra_ai_spans`, which holds the observability traces.
 | `DATABASE_URL` | yes | Postgres connection string. Also stores Mastra observability traces |
 | `SANDBOX_ROOT` | no | Parent directory of the per-thread sandbox directories. Defaults to `<PROJECT_ROOT>/.sandbox` |
 | `SANDBOX_CGROUP_ROOT` | no | cgroup v2 directory with `cpu`, `memory` and `pids` enabled for children. Unset, the bot bootstraps one beside its own cgroup |
-| `CREDENTIALS_KEY` | yes | Encrypts connected GitHub and MCP tokens at rest (`openssl rand -base64 32`) |
-| `GITHUB_APP_SLUG` | yes | The app's URL slug, used to link people to the install page |
-| `GITHUB_APP_CLIENT_ID` | yes | GitHub App client id, for the App Home sign-in (see [docs/github-app.md](./docs/github-app.md)) |
-| `GITHUB_APP_CLIENT_SECRET` | yes | GitHub App client secret, used to refresh expiring user tokens |
+| `CREDENTIALS_KEY` | yes | Encrypts connected MCP server tokens at rest (`openssl rand -base64 32`) |
 | `EXA_API_KEY` | yes | Exa key, powers `search_web`/`fetch_url` |
 
 See [`.env.example`](./.env.example) for the full annotated list.
