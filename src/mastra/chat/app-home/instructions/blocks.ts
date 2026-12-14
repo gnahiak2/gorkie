@@ -16,7 +16,7 @@ export function customInstructionsBlocks(
       preview
         ? section(`>${preview.replaceAll('\n', '\n>')}`)
         : note(
-            'None yet. Gorkie uses its default personality. Add instructions to shape how it replies to you.'
+            'None yet. Kumo uses its default personality. Add instructions to shape how it replies to you.'
           ),
       {
         type: 'actions',
@@ -37,7 +37,7 @@ export function customInstructionsBlocks(
                     title: { type: 'plain_text', text: 'Clear instructions?' },
                     text: {
                       type: 'mrkdwn',
-                      text: 'This removes your custom instructions. Gorkie goes back to its default personality for you.',
+                      text: 'This removes your custom instructions. Kumo goes back to its default personality for you.',
                     },
                     confirm: { type: 'plain_text', text: 'Clear' },
                     deny: { type: 'plain_text', text: 'Cancel' },

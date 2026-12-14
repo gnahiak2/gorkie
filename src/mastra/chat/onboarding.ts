@@ -27,10 +27,10 @@ export async function offerOptIn({
   try {
     await thread.post(
       Card({
-        title: ':wave: first time meeting gorkie',
+        title: ':wave: first time meeting kumo',
         children: [
           CardText(
-            `hi <@${user.userId}>! i'm gorkie. before i can help, you need to accept the terms posted in <#${env.OPT_IN_CHANNEL}>.`
+            `hi <@${user.userId}>! i'm kumo. before i can help, you need to accept the terms posted in <#${env.OPT_IN_CHANNEL}>.`
           ),
           CardText(
             "tap below to opt in, i'll add you to the terms channel and we can get started."
@@ -85,13 +85,9 @@ export async function acceptOptIn(event: ActionEvent): Promise<void> {
     return;
   }
   await thread
-    .postEphemeral(
-      user,
-      "you're all set, welcome to gorkie. ask me anything.",
-      {
-        fallbackToDM: true,
-      }
-    )
+    .postEphemeral(user, "you're all set, welcome to kumo. ask me anything.", {
+      fallbackToDM: true,
+    })
     .catch((error: unknown) => {
       logger.warn('[onboarding] failed to confirm opt-in', { error, userId });
     });

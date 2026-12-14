@@ -21,7 +21,7 @@ host's files or environment.
 
 - Slack-native replies for mentions, DMs, and subscribed thread follow-ups,
   streamed as they generate, with a typing indicator.
-- Moderator bans: `/gorkie ban @user [90m|12h|7d|2w|perm] [reason]` (or `!ban` in a thread), `unban` and `bans`; `/gorkie help` or `!help` lists every command,
+- Moderator bans: `/kumo ban @user [90m|12h|7d|2w|perm] [reason]` (or `!ban` in a thread), `unban` and `bans`; `/kumo help` or `!help` lists every command,
   limited to `MODERATORS`, logged as cards with an Unban button in the logs
   channel (`LOGS_CHANNEL`). A banned person is turned away everywhere,
   including tool approval buttons, App Home, and their scheduled tasks.
@@ -152,7 +152,7 @@ including `mastra_ai_spans`, which holds the observability traces.
 | `SLACK_USER_TOKEN` | yes | Slack user token, not the bot token, used for public-channel search. Mint it with `search:read.public` only; gorkie verifies the granted scopes on first use and refuses the token if it also carries `search:read.im`, `search:read.mpim`, or `search:read.private`. See [docs/slack-search.md](docs/slack-search.md) |
 | `OPT_IN_CHANNEL` | no | Slack channel id gating access to members only (opt-in allowlist); unset means everyone is allowed |
 | `LOGS_CHANNEL` | no | Slack channel id where ban and unban cards are posted (invite the bot); unset means no card is posted |
-| `MODERATORS` | no | Comma-separated Slack user ids allowed to `/gorkie ban` and `/gorkie unban`. Their sandbox commands are also exempt from the CPU and memory caps. Empty means nobody can ban |
+| `MODERATORS` | no | Comma-separated Slack user ids allowed to `/kumo ban` and `/kumo unban`. Their sandbox commands are also exempt from the CPU and memory caps. Empty means nobody can ban |
 | `CMD_API_KEY` | yes | CommandCode key, the only chat model provider |
 | `DATABASE_URL` | yes | Postgres connection string. Also stores Mastra observability traces |
 | `SANDBOX_ROOT` | no | Parent directory of the per-thread sandbox directories. Defaults to `<PROJECT_ROOT>/.sandbox` |
@@ -162,7 +162,6 @@ including `mastra_ai_spans`, which holds the observability traces.
 | `GITHUB_APP_CLIENT_ID` | yes | GitHub App client id, for the App Home sign-in (see [docs/github-app.md](./docs/github-app.md)) |
 | `GITHUB_APP_CLIENT_SECRET` | yes | GitHub App client secret, used to refresh expiring user tokens |
 | `EXA_API_KEY` | yes | Exa key, powers `search_web`/`fetch_url` |
-| `AGENTMAIL_API_KEY` | no | Enables the host-side `agentmail_*` tools for `gorkie@agentmail.to`. The key never reaches the sandbox |
 
 See [`.env.example`](./.env.example) for the full annotated list.
 

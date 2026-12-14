@@ -85,7 +85,7 @@ async function authHint({
   }
   const oauth = await advertisesOAuth(server.url);
   if (oauth) {
-    return 'This server uses OAuth sign-in, which Gorkie does not support yet, so an access token will not work here.';
+    return 'This server uses OAuth sign-in, which Kumo does not support yet, so an access token will not work here.';
   }
   if (server.token) {
     return 'The server rejected the access token. Remove this server and add it again with a valid token.';

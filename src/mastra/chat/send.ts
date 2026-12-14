@@ -112,7 +112,7 @@ export async function deliver({
     {
       type: 'context',
       elements: [
-        { type: 'mrkdwn', text: `Sent by <@${requesterId}> via gorkie` },
+        { type: 'mrkdwn', text: `Sent by <@${requesterId}> via kumo` },
       ],
     },
   ];

@@ -40,10 +40,7 @@ async function buildHomeView(userId: string): Promise<Record<string, unknown>> {
   if (ban.status === 'banned') {
     return {
       type: 'home',
-      blocks: [
-        heading('Banned From Gorkie'),
-        note(banNotice(ban.ban.expiresAt)),
-      ],
+      blocks: [heading('Banned From Kumo'), note(banNotice(ban.ban.expiresAt))],
     };
   }
   const credentialResult: Promise<{
@@ -97,7 +94,7 @@ async function buildHomeView(userId: string): Promise<Record<string, unknown>> {
       fixed: [
         ...cardToBlockKit(
           Card({
-            title: "I'm Gorkie",
+            title: "I'm Kumo",
             children: [
               Section([
                 {

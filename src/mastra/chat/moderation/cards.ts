@@ -27,7 +27,7 @@ export function reportCard({
   text?: string;
 }) {
   return Card({
-    title: 'Report on a message sent through gorkie',
+    title: 'Report on a message sent through kumo',
     children: [
       Fields([
         Field({ label: 'Reported by', value: formatSlackUser(reporterId) }),
@@ -91,7 +91,7 @@ export function decisionCard({
 }
 
 export function banNotice(expiresAt: Date | null): string {
-  return `You're banned from Gorkie${expiresAt ? ` until ${until(expiresAt)}` : ''}. Talk to a moderator if you think this is a mistake.`;
+  return `You're banned from Kumo${expiresAt ? ` until ${until(expiresAt)}` : ''}. Talk to a moderator if you think this is a mistake.`;
 }
 
 export function banRefusal(result: BanStatus): string {

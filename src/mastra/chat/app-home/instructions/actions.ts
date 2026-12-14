@@ -20,7 +20,7 @@ export function registerCustomInstructions(): void {
           children: [
             TextInput({
               id: 'instructions',
-              label: 'How should Gorkie act for you?',
+              label: 'How should Kumo act for you?',
               placeholder:
                 'e.g. keep replies short, always show code diffs, address me as vro',
               multiline: true,

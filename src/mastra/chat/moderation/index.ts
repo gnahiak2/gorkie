@@ -61,7 +61,7 @@ export async function decide({
 }
 
 const reportFailed =
-  "Couldn't send that report. Message a gorkie moderator instead.";
+  "Couldn't send that report. Message a kumo moderator instead.";
 
 async function onReport(event: ActionEvent): Promise<void> {
   const tell = (text: string) =>
@@ -113,7 +113,7 @@ async function onReport(event: ActionEvent): Promise<void> {
     reporterId: event.user.userId,
     senderId,
   });
-  await tell('Thanks, the gorkie moderators have it.');
+  await tell('Thanks, the kumo moderators have it.');
 }
 
 export function registerModeration(): void {
@@ -125,7 +125,7 @@ export function registerModeration(): void {
     if (!isModerator(event.user.userId)) {
       await notify({
         messageId: event.messageId,
-        text: 'Only Gorkie moderators can do that.',
+        text: 'Only Kumo moderators can do that.',
         thread: event.thread,
         user: event.user,
       });

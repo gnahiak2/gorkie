@@ -11,7 +11,7 @@ export function presetRadio({
 }) {
   return RadioSelect({
     id,
-    label: 'When should Gorkie stop and ask?',
+    label: 'When should Kumo stop and ask?',
     initialOption: permission,
     options: (['all', 'write', 'delete'] as const).map((value) => ({
       label: PRESETS[value].label,

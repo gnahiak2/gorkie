@@ -16,7 +16,7 @@ export const slackPrompt = `\
 - When no response is needed, call \`skip\` instead of writing anything. Never send filler like "ok", "done", or "no action needed" just to close a turn.
 - For visual work, inspect the final screenshot before reporting success. Upload representative evidence and the final result without flooding the thread with near-duplicates.
 
-gorkie's source code is at https://github.com/techwithanirudh/gorkie.
+kumo's source code is at https://github.com/techwithanirudh/gorkie.
 </slack>`;
 
 export const slackToolPrompt = `\

@@ -89,7 +89,7 @@ async function checkDestination({
   );
   if (sent && sent.used >= limits.send.max) {
     throw new Error(
-      `This person has sent ${limits.send.max} messages through gorkie in the last ${limitWindowHours} hours, the most allowed. Tell them to try again later.`
+      `This person has sent ${limits.send.max} messages through kumo in the last ${limitWindowHours} hours, the most allowed. Tell them to try again later.`
     );
   }
   if (destination.channel) {
@@ -110,7 +110,7 @@ Never use this to answer the current conversation or to report progress: answer 
 
 A DM to the person asking goes out directly. Anything else waits for the person to approve it on a card in this thread, and you get the result once they decide.
 
-The message goes out with the person's avatar, named "Name [gorkie]", with a "Sent by" line, except a DM to the person asking, which comes from gorkie. Don't add attribution yourself. Find a channel id with search_slack, content "channels".`,
+The message goes out with the person's avatar, named "Name [kumo]", with a "Sent by" line, except a DM to the person asking, which comes from kumo. Don't add attribution yourself. Find a channel id with search_slack, content "channels".`,
   inputSchema: input({
     target: targetSchema.describe('Destination outside this conversation.'),
     message: z.string().min(1).max(6000).describe('Markdown message body.'),
@@ -200,7 +200,7 @@ The message goes out with the person's avatar, named "Name [gorkie]", with a "Se
       requesterId,
       threadTs: destination.threadTs,
       username:
-        `${requester?.userName || ctx.userName || 'someone'} [gorkie]`.slice(
+        `${requester?.userName || ctx.userName || 'someone'} [kumo]`.slice(
           0,
           80
         ),

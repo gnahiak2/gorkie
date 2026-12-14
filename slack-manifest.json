@@ -1,26 +1,28 @@
 {
   "display_information": {
-    "name": "gorkie",
-    "description": "gork but big brain",
+    "name": "Kumo",
+    "description": "Kaihang's self hosted gorkie with modifications",
     "background_color": "#000000"
   },
   "features": {
     "app_home": {
       "home_tab_enabled": true,
       "messages_tab_enabled": true,
-      "messages_tab_read_only_enabled": false
+      "messages_tab_read_only_enabled": false,
+      "agent_tasks_enabled": true
     },
     "bot_user": {
-      "display_name": "gorkie",
+      "display_name": "Kumo",
       "always_online": true
     },
     "agent_view": {
-      "agent_description": "Your AI assistant for Slack. Searches the web, writes and runs code, generates images, browses websites, manages scheduled tasks, and more."
+      "agent_description": "Your AI assistant for Slack. Searches the web, writes and runs code, browses websites, manages scheduled tasks, and more.",
+      "suggested_prompts": []
     },
     "slash_commands": [
       {
-        "command": "/gorkie",
-        "description": "gorkie commands: help, limits, connections, ban, unban, bans",
+        "command": "/kumo",
+        "description": "kumo commands: help, limits, connections, ban, unban, bans",
         "usage_hint": "help | limits | connections | ban @user [90m|12h|7d|2w|perm] [reason] | unban @user | bans",
         "should_escape": true
       }
@@ -94,6 +96,7 @@
     "org_deploy_enabled": false,
     "socket_mode_enabled": true,
     "token_rotation_enabled": false,
-    "is_mcp_enabled": true
+    "is_mcp_enabled": true,
+    "app_level_token_rotation_enabled": false
   }
 }

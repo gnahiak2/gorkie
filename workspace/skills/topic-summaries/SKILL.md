@@ -1,6 +1,6 @@
 ---
 name: topic-summaries
-description: Summarize what a Slack channel or thread is about, or what changed in it over a period. Use when someone asks for a topic summary, a recap, a catch-up, "what's this channel about", "what did I miss", a digest of recent threads, or wants the channel topic or a DM thread title updated to match. Also use when asked to post such a summary on a schedule. Covers what gorkie can and cannot change in Slack itself.
+description: Summarize what a Slack channel or thread is about, or what changed in it over a period. Use when someone asks for a topic summary, a recap, a catch-up, "what's this channel about", "what did I miss", a digest of recent threads, or wants the channel topic or a DM thread title updated to match. Also use when asked to post such a summary on a schedule. Covers what kumo can and cannot change in Slack itself.
 ---
 
 # Topic summaries

@@ -9,7 +9,7 @@ import { isComment, rawText } from './message';
 const connectorFooter = /\s*\*Sent using\* <@[A-Z0-9_]+(?:\|[^>]*)?>\s*$/;
 function render(message: Message): string {
   const author = message.author.isMe
-    ? 'gorkie (bot)'
+    ? 'kumo (bot)'
     : message.author.fullName || message.author.userName;
   return `${author}: ${message.text.slice(0, config.maxMessageChars)}`;
 }
@@ -51,7 +51,7 @@ ${recent.reverse().map(render).join('\n') || '(none)'}
 ${newest.map(render).join('\n')}
 </newest_messages>
 
-Should gorkie respond to the newest messages?`;
+Should kumo respond to the newest messages?`;
   try {
     // Direct, because an Agent run costs several database round trips per step.
     const { output } = await generateText({

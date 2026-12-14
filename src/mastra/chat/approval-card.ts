@@ -38,8 +38,7 @@ export function approvalCard({
     title: `Approve: ${readable(displayName)}`,
     children: [
       CardText(
-        decision ??
-          'gorkie wants to run this. Nothing happens until you approve.'
+        decision ?? 'kumo wants to run this. Nothing happens until you approve.'
       ),
       ...(entries.length > 0
         ? [

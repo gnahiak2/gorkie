@@ -19,7 +19,7 @@ export const configureView = ({
   const scopes = [
     option({
       description:
-        'In a shared thread Gorkie writes up the task and DMs it to you instead.',
+        'In a shared thread Kumo writes up the task and DMs it to you instead.',
       label: 'Only in a DM with you',
       value: 'dm',
     }),
@@ -44,7 +44,7 @@ export const configureView = ({
         type: 'input',
         block_id: ids.scope,
         dispatch_action: true,
-        label: { type: 'plain_text', text: 'Where can Gorkie use GitHub?' },
+        label: { type: 'plain_text', text: 'Where can Kumo use GitHub?' },
         element: {
           type: 'radio_buttons',
           action_id: ids.scope,
@@ -57,7 +57,7 @@ export const configureView = ({
       {
         type: 'input',
         block_id: `${ids.permission}_${threads ? 'threads' : 'dm'}`,
-        label: { type: 'plain_text', text: 'When should Gorkie stop and ask?' },
+        label: { type: 'plain_text', text: 'When should Kumo stop and ask?' },
         element: {
           type: 'radio_buttons',
           action_id: ids.permission,
@@ -66,7 +66,7 @@ export const configureView = ({
         },
       },
       section(
-        'Gorkie reaches only the repositories you chose. <https://github.com/settings/installations|Change which ones> on GitHub.'
+        'Kumo reaches only the repositories you chose. <https://github.com/settings/installations|Change which ones> on GitHub.'
       ),
     ],
   };

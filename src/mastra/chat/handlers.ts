@@ -204,7 +204,7 @@ export async function onMention(
   if (isFromBot(message)) {
     return;
   }
-  // A batch that mentions gorkie routes every sender here, including bystanders.
+  // A batch that mentions kumo routes every sender here, including bystanders.
   if (![...skipped, message].some(({ isMention }) => isMention)) {
     return;
   }
@@ -289,7 +289,7 @@ export async function onDirectMessage(
 }
 
 // Slack can't post as the person who clicked, so it shows under their name and
-// avatar marked [gorkie].
+// avatar marked [kumo].
 async function sendFollowUp(event: ActionEvent): Promise<void> {
   if (!(event.value && event.thread)) {
     return;
@@ -316,7 +316,7 @@ async function sendFollowUp(event: ActionEvent): Promise<void> {
     channel,
     thread_ts: threadTs || undefined,
     text,
-    username: `${user?.userName || event.user.userName} [gorkie]`.slice(0, 80),
+    username: `${user?.userName || event.user.userName} [kumo]`.slice(0, 80),
     unfurl_links: false,
     ...(user?.avatarUrl ? { icon_url: user.avatarUrl } : {}),
   });

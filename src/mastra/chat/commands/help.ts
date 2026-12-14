@@ -7,7 +7,7 @@ const list = (items: [string, string][]) =>
 
 export const commandList = (userId: string) =>
   [
-    '*Commands:* type `!name` in a thread, or `/gorkie name` anywhere.',
+    '*Commands:* type `!name` in a thread, or `/kumo name` anywhere.',
     ...list([
       ['!help', 'show this list'],
       ['!limits', 'see how much of your usage limits you have used'],
@@ -35,4 +35,4 @@ export const commandList = (userId: string) =>
   ].join('\n');
 
 export const help: SharedCommand = async ({ userId }) =>
-  `*hey, i'm gorkie.* mention me with anything: questions, code, research, files, or a hand with a task, and i'll pick it up in the thread.\n\n${commandList(userId)}`;
+  `*hey, i'm kumo.* mention me with anything: questions, code, research, files, or a hand with a task, and i'll pick it up in the thread.\n\n${commandList(userId)}`;

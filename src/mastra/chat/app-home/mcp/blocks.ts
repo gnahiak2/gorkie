@@ -20,9 +20,7 @@ export function mcpServersBlocks(
     return {
       fixed: [
         header,
-        note(
-          'None yet. Add a server to give Gorkie extra tools, just for you.'
-        ),
+        note('None yet. Add a server to give Kumo extra tools, just for you.'),
       ],
       trailing: [{ type: 'divider' }],
     };

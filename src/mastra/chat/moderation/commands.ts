@@ -34,12 +34,12 @@ async function listBans(): Promise<string> {
 export const bans: SharedCommand = async ({ userId }) =>
   isModerator(userId)
     ? `*Active bans*\n${await listBans()}`
-    : 'Only Gorkie moderators can do that.';
+    : 'Only Kumo moderators can do that.';
 
 function moderate(action: ModerationAction): SharedCommand {
   return async ({ args, prefix, userId: actorId }) => {
     if (!isModerator(actorId)) {
-      return 'Only Gorkie moderators can do that.';
+      return 'Only Kumo moderators can do that.';
     }
     const [, mention, rest = ''] = args.match(target) ?? [];
     const userId = slackUserIdSchema.safeParse(mention).data;
@@ -53,7 +53,7 @@ function moderate(action: ModerationAction): SharedCommand {
       return "Moderators can't be banned. Remove them from MODERATORS first.";
     }
     if (slack.botUserId && userId === slack.botUserId) {
-      return "Gorkie can't ban itself.";
+      return "Kumo can't ban itself.";
     }
     if (action === 'unban') {
       await decide({

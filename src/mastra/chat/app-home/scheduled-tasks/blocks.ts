@@ -21,7 +21,7 @@ export async function scheduledTasksBlocks(
     return {
       fixed: [
         header,
-        note('None yet. Ask Gorkie to schedule one in any conversation.'),
+        note('None yet. Ask Kumo to schedule one in any conversation.'),
       ],
       trailing: [{ type: 'divider' }],
     };
