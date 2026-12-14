@@ -1,4 +1,4 @@
-CREATE TABLE "usage" (
+CREATE TABLE IF NOT EXISTS "usage" (
 	"user_id" text,
 	"kind" text,
 	"window_start" timestamp with time zone DEFAULT now() NOT NULL,

@@ -7,5 +7,5 @@ BEGIN
     DELETE FROM "github_credentials" WHERE "kind" = 'pat';
   END IF;
 END $$;--> statement-breakpoint
-ALTER TABLE "github_credentials" DROP COLUMN IF EXISTS "kind";--> statement-breakpoint
-ALTER TABLE "github_credentials" DROP COLUMN IF EXISTS "scopes";
+ALTER TABLE IF EXISTS "github_credentials" DROP COLUMN IF EXISTS "kind";--> statement-breakpoint
+ALTER TABLE IF EXISTS "github_credentials" DROP COLUMN IF EXISTS "scopes";
