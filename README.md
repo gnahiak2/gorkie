@@ -1,12 +1,12 @@
 <div align="center">
-  <img alt="gorkie banner" src="./.github/banner.png" />
-  <h1>gorkie</h1>
+  <img alt="Kumo banner" src="./.github/banner.png" />
+  <h1>Kumo</h1>
   <p>An AI assistant for Slack, built on Mastra.</p>
 </div>
 
 ## Introduction
 
-gorkie answers mentions, DMs, and subscribed threads, and runs code in a
+Kumo answers mentions, DMs, and subscribed threads, and runs code in a
 sandbox to get those answers. It also runs recurring scheduled tasks on its
 own.
 
@@ -14,7 +14,7 @@ The bot is a long-lived Bun process. [Mastra][mastra]'s built-in
 [channels][channels] feature handles Slack events, wiring the [Vercel Chat
 SDK][chat-sdk] Slack adapter in Socket Mode while the agent runs on Mastra's
 native runtime. Each Slack thread gets its own [bubblewrap][bwrap] sandbox
-directory, so gorkie runs commands and inspects files without exposing the
+directory, so Kumo runs commands and inspects files without exposing the
 host's files or environment.
 
 ## Features
@@ -81,7 +81,7 @@ delegation (see [Sandbox](#sandbox)).
 
 ```bash
 # Clone this repository
-git clone https://github.com/techwithanirudh/gorkie.git
+git clone https://github.com/techwithanirudh/Kumo.git
 
 # Install dependencies
 bun install
@@ -94,7 +94,7 @@ bun run dev
 ```
 
 Local development uses Slack Socket Mode, so the bot needs no public HTTP
-tunnel to receive Slack events. It logs `[gorkie] online` once connected.
+tunnel to receive Slack events. It logs `[Kumo] online` once connected.
 
 Do not run two local instances against the same Slack app token. Their Socket
 Mode connections race, and the resulting behavior is hard to diagnose.
@@ -103,7 +103,7 @@ For a production-style run: `bun run build` then `bun run start`.
 
 ### Run in Docker
 
-`docker compose up --build` builds the image tagged `gorkie:local` from
+`docker compose up --build` builds the image tagged `Kumo:local` from
 [`docker-compose.yml`](./docker-compose.yml) and runs it with the variables in
 `.env`. The image runs `bun .mastra/output/index.mjs` under `tini` as the `bun`
 user, applies the migrations in `drizzle/` on boot, and publishes no ports,
@@ -140,7 +140,7 @@ credential ever enters the sandbox.
 ### Local Postgres database
 
 The default `DATABASE_URL` in [`.env.example`](./.env.example) points at a
-local database named `gorkie`. Mastra creates its tables on first run,
+local database named `Kumo`. Mastra creates its tables on first run,
 including `mastra_ai_spans`, which holds the observability traces.
 
 ## Environment
@@ -149,7 +149,7 @@ including `mastra_ai_spans`, which holds the observability traces.
 |---|---|---|
 | `SLACK_BOT_TOKEN` | yes | Bot User OAuth token (`xoxb-…`) |
 | `SLACK_APP_TOKEN` | yes | App-level token with `connections:write` (`xapp-…`) |
-| `SLACK_USER_TOKEN` | yes | Slack user token, not the bot token, used for public-channel search. Mint it with `search:read.public` only; gorkie verifies the granted scopes on first use and refuses the token if it also carries `search:read.im`, `search:read.mpim`, or `search:read.private`. See [docs/slack-search.md](docs/slack-search.md) |
+| `SLACK_USER_TOKEN` | yes | Slack user token, not the bot token, used for public-channel search. Mint it with `search:read.public` only; Kumo verifies the granted scopes on first use and refuses the token if it also carries `search:read.im`, `search:read.mpim`, or `search:read.private`. See [docs/slack-search.md](docs/slack-search.md) |
 | `OPT_IN_CHANNEL` | no | Slack channel id gating access to members only (opt-in allowlist); unset means everyone is allowed |
 | `LOGS_CHANNEL` | no | Slack channel id where ban and unban cards are posted (invite the bot); unset means no card is posted |
 | `MODERATORS` | no | Comma-separated Slack user ids allowed to `/kumo ban` and `/kumo unban`. Their sandbox commands are also exempt from the CPU and memory caps. Empty means nobody can ban |
