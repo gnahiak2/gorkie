@@ -2,7 +2,6 @@ import { cardToBlockKit } from '@chat-adapter/slack';
 import { Card, Section } from 'chat';
 import { listMCPServers } from '../../db/queries/mcps';
 import { getInstructions } from '../../db/queries/settings';
-import { usage } from '../../lib/limits';
 import { logger } from '../../lib/logger';
 import { slack } from '../client';
 import { banNotice } from '../moderation/cards';
@@ -12,7 +11,6 @@ import { customInstructionsBlocks } from './instructions';
 import { fitHome, type HomeSection } from './limit';
 import { mcpServersBlocks } from './mcp';
 import { scheduledTasksBlocks } from './scheduled-tasks';
-import { usageBlocks } from './usage';
 
 async function settled<T>({
   label,
@@ -38,7 +36,7 @@ async function buildHomeView(userId: string): Promise<Record<string, unknown>> {
       blocks: [heading('Banned From Kumo'), note(banNotice(ban.ban.expiresAt))],
     };
   }
-  const [instructions, mcpServers, scheduled, usageRows] = await Promise.all([
+  const [instructions, mcpServers, scheduled] = await Promise.all([
     settled({ label: 'instructions', userId, work: getInstructions(userId) }),
     settled({ label: 'mcp', userId, work: listMCPServers(userId) }),
     settled({
@@ -46,7 +44,6 @@ async function buildHomeView(userId: string): Promise<Record<string, unknown>> {
       userId,
       work: scheduledTasksBlocks(userId),
     }),
-    settled({ label: 'usage', userId, work: usage(userId) }),
   ]);
 
   const sections: HomeSection[] = [
@@ -69,7 +66,6 @@ async function buildHomeView(userId: string): Promise<Record<string, unknown>> {
         { type: 'divider' },
       ],
     },
-    ...(usageRows ? [usageBlocks(usageRows)] : []),
     customInstructionsBlocks(instructions),
     mcpServersBlocks(mcpServers ?? []),
     ...(scheduled ? [scheduled] : []),

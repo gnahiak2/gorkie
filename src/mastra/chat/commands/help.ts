@@ -10,7 +10,6 @@ export const commandList = (userId: string) =>
     '*Commands:* type `!name` in a thread, or `/kumo name` anywhere.',
     ...list([
       ['!help', 'show this list'],
-      ['!limits', 'see how much of your usage limits you have used'],
       ['!connections', 'your MCP servers'],
     ]),
     '',

@@ -52,11 +52,11 @@ export const exa = {
 };
 
 export const gate = {
-  // Room for the JSON wrapper Output.choice asks for, not just the word.
-  maxTokens: { output: 64 },
+  // The model reasons before it answers, and that counts against this cap.
+  maxTokens: { output: 2048 },
   contextMessages: 8,
   maxMessageChars: 1200,
-  timeoutMs: 10_000,
+  timeoutMs: 20_000,
 };
 
 export const summarizer = {
@@ -70,14 +70,6 @@ export const scheduledTasks = {
 
 export const workingModel = {
   ttl: 30 * 60 * 1000,
-};
-
-export const limitWindowHours = 5;
-
-export const limits = {
-  tokens: { max: 3_000_000, noun: 'tokens' },
-  web: { max: 300, noun: 'web lookups' },
-  send: { max: 50, noun: 'messages sent' },
 };
 
 export const send = {

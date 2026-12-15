@@ -8,6 +8,6 @@ export default defineConfig({
   // tables (memory, channel state, schedules, background tasks), which drizzle
   // does not manage; without this, `db:push`/`db:check` would treat them as
   // drift and try to drop them.
-  tablesFilter: ['mcp_servers', 'moderation_events', 'usage', 'user_settings'],
+  tablesFilter: ['mcp_servers', 'moderation_events', 'user_settings'],
   dbCredentials: { url: process.env.DATABASE_URL ?? '' },
 });

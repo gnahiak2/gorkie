@@ -2,7 +2,6 @@ import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { exa as exaConfig } from '../config';
 import { exa, withExaTimeout } from '../lib/exa';
-import { assertWithinLimit } from '../lib/limits';
 import { input, output } from '../types/tools/index';
 
 export const fetchUrlTool = createTool({
@@ -36,8 +35,7 @@ This extracts readable article content, so it fails on anything that isn't a pla
       }),
     },
   },
-  execute: async ({ url }, { abortSignal, requestContext }) => {
-    await assertWithinLimit({ kind: 'web', requestContext });
+  execute: async ({ url }, { abortSignal }) => {
     const [result] = (
       await withExaTimeout({
         request: exa.getContents([url], {

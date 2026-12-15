@@ -3,9 +3,7 @@ import type {
   ChannelHandlerContext,
 } from '@mastra/core/channels';
 import { type ActionEvent, Message, parseMarkdown, type Thread } from 'chat';
-import { limitWindowHours } from '../config';
 import { isUserAllowed } from '../lib/allowed-users';
-import { overLimit } from '../lib/limits';
 import { logger } from '../lib/logger';
 import { attachments } from './attachments';
 import { followUpActionPrefix } from './card';
@@ -99,50 +97,19 @@ function startTurn(args: Parameters<typeof runTurn>[0]): void {
   });
 }
 
-async function refusedByLimit({
-  author,
-  tellUser,
-  thread,
-}: {
-  author: Message['author'];
-  tellUser: boolean;
-  thread: Thread<unknown>;
-}): Promise<boolean> {
-  const refused = await overLimit({
-    kind: 'tokens',
-    userId: author.userId,
-  });
-  if (!refused) {
-    return false;
-  }
-  logger.info('[chat] message limit reached', { threadId: thread.id });
-  if (!tellUser) {
-    return true;
-  }
-  await thread.post(
-    `<@${author.userId}> you've hit your ${limitWindowHours}-hour usage limit. Run \`!limits\` to see your usage limits.`
-  );
-  return true;
-}
-
 async function handledBeforeTurn({
   message,
   skipped,
-  tellUser,
   thread,
 }: {
   message: Message;
   skipped: readonly Message[];
-  tellUser: boolean;
   thread: Thread;
 }): Promise<boolean> {
   await Promise.all(
     skipped.map((earlier) => handleCommand({ message: earlier, thread }))
   );
-  return (
-    (await handleCommand({ message, thread })) ||
-    (await refusedByLimit({ author: message.author, tellUser, thread }))
-  );
+  return handleCommand({ message, thread });
 }
 
 async function refusedByBan({
@@ -219,7 +186,7 @@ export async function onMention(
   if ([...skipped, message].some(({ id }) => id === threadTs)) {
     await setThreadState({ thread, patch: { respondOnThreadMessages: true } });
   }
-  if (await handledBeforeTurn({ message, skipped, tellUser: true, thread })) {
+  if (await handledBeforeTurn({ message, skipped, thread })) {
     return;
   }
   startTurn({ defaultHandler, message, skipped, thread });
@@ -254,9 +221,7 @@ export async function onSubscribedMessage(
   if (!(await isUserAllowed(message.author.userId))) {
     return;
   }
-  if (
-    await handledBeforeTurn({ message, skipped, tellUser: mentioned, thread })
-  ) {
+  if (await handledBeforeTurn({ message, skipped, thread })) {
     return;
   }
   if (!(mentioned || (await shouldRespond({ message, skipped, thread })))) {
@@ -282,7 +247,7 @@ export async function onDirectMessage(
     await offerOptIn({ thread, user: message.author });
     return;
   }
-  if (await handledBeforeTurn({ message, skipped, tellUser: true, thread })) {
+  if (await handledBeforeTurn({ message, skipped, thread })) {
     return;
   }
   startTurn({ defaultHandler, message, skipped, thread });
@@ -296,15 +261,6 @@ async function sendFollowUp(event: ActionEvent): Promise<void> {
   }
   if (!(await isUserAllowed(event.user.userId))) {
     await offerOptIn({ thread: event.thread, user: event.user });
-    return;
-  }
-  if (
-    await refusedByLimit({
-      author: event.user,
-      tellUser: true,
-      thread: event.thread,
-    })
-  ) {
     return;
   }
   const text = neutralizeBroadcasts(event.value);

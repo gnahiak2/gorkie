@@ -60,6 +60,7 @@ Should kumo respond to the newest messages?`;
       prompt,
       output: Output.choice({ options: ['yes', 'no'] }),
       maxOutputTokens: config.maxTokens.output,
+      providerOptions: { commandcode: { reasoningEffort: 'low' } },
       maxRetries: 1,
       abortSignal: AbortSignal.timeout(config.timeoutMs),
     });

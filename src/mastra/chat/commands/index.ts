@@ -6,7 +6,6 @@ import { notify } from '../notify';
 import { compact } from './compact';
 import { connections } from './connections';
 import { help } from './help';
-import { limits } from './limits';
 import { stop } from './stop';
 
 export const threadCommands: Record<string, CommandHandler> = {
@@ -19,7 +18,6 @@ export const sharedCommands: Record<string, SharedCommand> = {
   bans,
   connections,
   help,
-  limits,
   mcps: connections,
   unban,
 };

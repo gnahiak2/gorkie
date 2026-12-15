@@ -53,7 +53,7 @@ const modelsDev = new ModelsDevGateway(PROVIDER_REGISTRY);
 export async function gate() {
   const model = await modelsDev.resolveLanguageModel({
     providerId: 'commandcode',
-    modelId: 'google/gemini-3.5-flash-lite',
+    modelId: 'deepseek/deepseek-v4.1-flash',
     apiKey: env.CMD_API_KEY,
   });
   if (model.specificationVersion === 'v4') {
@@ -65,6 +65,6 @@ export async function gate() {
 }
 
 export const summarizer: ModelWithRetries[] = [
-  { model: 'commandcode/google/gemini-3.5-flash-lite', maxRetries: 3 },
   { model: 'commandcode/deepseek/deepseek-v4.1-flash', maxRetries: 3 },
+  { model: 'commandcode/google/gemini-3.5-flash', maxRetries: 3 },
 ];

@@ -1,7 +1,6 @@
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { exa, withExaTimeout } from '../lib/exa';
-import { assertWithinLimit } from '../lib/limits';
 import { input, output } from '../types/tools/index';
 
 export const searchWebTool = createTool({
@@ -35,8 +34,7 @@ export const searchWebTool = createTool({
       }),
     },
   },
-  execute: async ({ query }, { abortSignal, requestContext }) => {
-    await assertWithinLimit({ kind: 'web', requestContext });
+  execute: async ({ query }, { abortSignal }) => {
     const { results } = await withExaTimeout({
       request: exa.search(query, {
         type: 'auto',

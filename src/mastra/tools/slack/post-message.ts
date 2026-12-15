@@ -5,11 +5,8 @@ import { chat } from '../../chat/instance';
 import { neutralizeBroadcasts } from '../../chat/message';
 import { assertCanSendTo, deliver } from '../../chat/send';
 import { type Target, targetSchema } from '../../chat/target';
-import { limits, limitWindowHours } from '../../config';
-import { readUsage, refundUsage } from '../../db/queries/usage';
 import { channelContext } from '../../lib/context';
 import { parseSlackId, rawId } from '../../lib/ids';
-import { assertWithinLimit } from '../../lib/limits';
 import { slackError } from '../../lib/slack-error';
 import type { ChannelContext } from '../../types';
 import { input, output } from '../../types/tools/index';
@@ -82,15 +79,6 @@ async function checkDestination({
         "That person is outside this workspace, so I won't DM them for someone."
       );
     }
-  }
-  // Checked again here so someone at the limit is told before approving.
-  const sent = (await readUsage(ctx.userId)).find(
-    ({ kind }) => kind === 'send'
-  );
-  if (sent && sent.used >= limits.send.max) {
-    throw new Error(
-      `This person has sent ${limits.send.max} messages through kumo in the last ${limitWindowHours} hours, the most allowed. Tell them to try again later.`
-    );
   }
   if (destination.channel) {
     await assertCanSendTo({
@@ -186,10 +174,6 @@ The message goes out with the person's avatar, named "Name [kumo]", with a "Sent
         );
       }
     }
-    await assertWithinLimit({
-      kind: 'send',
-      requestContext: context?.requestContext,
-    });
     const requester = await chat()
       .getUser(requesterId)
       .catch(() => null);
@@ -204,10 +188,6 @@ The message goes out with the person's avatar, named "Name [kumo]", with a "Sent
           0,
           80
         ),
-    }).catch(async (error: unknown) => {
-      // Slack refused it, so nothing went out to count.
-      await refundUsage({ kind: 'send', userId: requesterId });
-      throw error;
     });
     return { status: 'sent' as const, destination: destination.label, link };
   },

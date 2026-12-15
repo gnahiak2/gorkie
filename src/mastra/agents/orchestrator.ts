@@ -31,11 +31,9 @@ import { toolCall } from '../lib/tools';
 import { userMCPTools } from '../mcp/user-servers';
 import { autoBackground } from '../processors/auto-background';
 import { delegatedTools } from '../processors/delegated-tools';
-import { lowQuota } from '../processors/low-quota';
 import { mcpStatus } from '../processors/mcp-status';
 import { progress } from '../processors/progress';
 import { releaseSandbox, sandbox } from '../processors/sandbox';
-import { tokenUsage } from '../processors/token-usage';
 import { moveToolImages } from '../processors/tool-media';
 import { turnFooter } from '../processors/turn-footer';
 import { workingModel } from '../processors/working-model';
@@ -131,7 +129,6 @@ const orchestrator = new Agent({
           ? undefined
           : { toolChoice: { type: 'tool', toolName: 'status_update' } },
     },
-    lowQuota,
     mcpStatus,
     new ToolSearchProcessor({
       tools: deferredTools,
@@ -151,7 +148,6 @@ const orchestrator = new Agent({
     delegatedTools,
     progress,
     sandbox,
-    tokenUsage,
     turnFooter,
     workingModel(config.id),
   ],

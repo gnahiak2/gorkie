@@ -22,8 +22,8 @@
     "slash_commands": [
       {
         "command": "/kumo",
-        "description": "kumo commands: help, limits, connections, ban, unban, bans",
-        "usage_hint": "help | limits | connections | ban @user [90m|12h|7d|2w|perm] [reason] | unban @user | bans",
+        "description": "kumo commands: help, connections, ban, unban, bans",
+        "usage_hint": "help | connections | ban @user [90m|12h|7d|2w|perm] [reason] | unban @user | bans",
         "should_escape": true
       }
     ]

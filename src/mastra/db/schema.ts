@@ -1,13 +1,12 @@
 import {
   index,
-  integer,
   pgTable,
   primaryKey,
   text,
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
-import type { LimitKind, ModerationAction, ToolPermission } from '../types';
+import type { ModerationAction, ToolPermission } from '../types';
 
 export const mcpServers = pgTable(
   'mcp_servers',
@@ -34,21 +33,6 @@ export const userSettings = pgTable('user_settings', {
     .notNull()
     .defaultNow(),
 });
-
-export const usage = pgTable(
-  'usage',
-  {
-    userId: text('user_id').notNull(),
-    kind: text('kind').$type<LimitKind>().notNull(),
-    windowStart: timestamp('window_start', { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-    used: integer('used').notNull(),
-  },
-  (table) => [
-    primaryKey({ columns: [table.userId, table.kind], name: 'usage_pk' }),
-  ]
-);
 
 export const moderationEvents = pgTable(
   'moderation_events',

@@ -7,9 +7,7 @@ import { InMemoryStore } from '@mastra/core/storage';
 import { Memory } from '@mastra/memory';
 import { agent as config, subagent } from '../config';
 import { defaultErrorProcessors } from '../lib/error-handling';
-import { lowQuota } from '../processors/low-quota';
 import { sandbox } from '../processors/sandbox';
-import { tokenUsage } from '../processors/token-usage';
 import { moveToolImages } from '../processors/tool-media';
 import { workingModel } from '../processors/working-model';
 import { wrapUp } from '../processors/wrap-up';
@@ -35,7 +33,6 @@ export const exploreAgent = new Agent({
   },
   inputProcessors: [
     wrapUp,
-    lowQuota,
     new TokenLimiterProcessor({
       limit: config.maxTokens.input,
       trimMode: 'contiguous',
@@ -63,5 +60,5 @@ export const exploreAgent = new Agent({
     maxSteps: subagent.maxSteps,
     autoResumeSuspendedTools: true,
   },
-  outputProcessors: [tokenUsage, sandbox, workingModel('explore')],
+  outputProcessors: [sandbox, workingModel('explore')],
 });
