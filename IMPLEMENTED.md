@@ -7,6 +7,10 @@ value here, not the fact that something got done.
 
 Newest first. The bracketed label is the `TODO.md` section the item came from.
 
+## 2026-12-17
+
+- [x] [Product] Uptime pings for a push monitor. `src/mastra/lib/uptime.ts` calls `UPPIES_PUSH_URL` (optional, `src/env.ts`) once at startup and every `uptime.pingMs` (60s), only while the Socket Mode websocket is open, so a running process that lost Slack reads as down. A push monitor was needed because the bot serves no public URL and its API stays on loopback. `SlackAgentAdapter.isConnected()` reads the adapter's private `socketClient` through `Reflect.get` and Zod, since the upstream adapter exposes no connection state; if an upgrade renames that field the bot reports as down, not falsely up, and `tests/uptime.test.ts` covers only the shape, not the real client. Failed pings log the error name only, because the URL is a secret. It does not detect a model provider outage or a stuck turn.
+
 ## 2026-12-16
 
 - [x] [Sandbox: bubblewrap (2026-12-13)] Start where the container has no `SYS_ADMIN`, a read-only `/sys/fs/cgroup`, seccomp `RuntimeDefault`, `allowPrivilegeEscalation: false` and a 30 second stop window, which is the Kubernetes Pod Security baseline on a platform that reads only `image`, `build`, `ports`, `expose`, `environment`, named volumes, `deploy.replicas`, `deploy.resources` and `command` from `docker-compose.yml`. Reproduced locally first: under runc with those limits bubblewrap cannot create namespaces at all, so that platform needs gVisor (`runsc`) with `--oci-seccomp=false`, where bubblewrap works as `bun` (never as root, so the entrypoint still drops to `bun`). No cgroup can be created there.

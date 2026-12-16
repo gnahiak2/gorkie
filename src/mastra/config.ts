@@ -145,6 +145,13 @@ export const activity = {
   channelLookupMs: 1000,
 };
 
+export const uptime = {
+  // The monitor's interval should be at least twice this, so that one missed
+  // ping or a Slack reconnect does not read as downtime.
+  pingMs: 60 * 1000,
+  timeoutMs: 10_000,
+};
+
 export const optIn = {
   refreshMs: 10 * 60 * 1000,
 };

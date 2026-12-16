@@ -18,5 +18,6 @@ const dummy = {
   SLACK_APP_TOKEN: 'xapp-dummy',
   SLACK_BOT_TOKEN: 'xoxb-dummy',
   SLACK_USER_TOKEN: 'xoxp-dummy',
+  UPPIES_PUSH_URL: '',
 };
 Object.assign(process.env, dummy);

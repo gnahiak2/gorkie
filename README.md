@@ -206,6 +206,7 @@ including `mastra_ai_spans`, which holds the observability traces.
 | `SANDBOX_WITHOUT_CGROUPS` | no | `refuse` (default) fails limited commands when no cgroup can be created; `fallback` runs them under the weaker host-side watchdog and rlimits. See [Sandbox](#sandbox) |
 | `SHUTDOWN_DRAIN_MS` | no | Positive integer, how long running turns get to finish on SIGTERM. Defaults to 120000 in production and 10000 otherwise. The worst-case exit is 2 x this + 5s |
 | `CREDENTIALS_KEY` | yes | Encrypts connected MCP server tokens at rest (`openssl rand -base64 32`) |
+| `UPPIES_PUSH_URL` | no | Private URL of an [Uppies](https://github.com/schmayterling/uppies) push monitor, called every minute while Slack is connected. Set the monitor's interval to 120 seconds |
 | `EXA_API_KEY` | yes | Exa key, powers `search_web`/`fetch_url` |
 
 See [`.env.example`](./.env.example) for the full annotated list.

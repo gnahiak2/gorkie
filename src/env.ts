@@ -64,6 +64,9 @@ export const env = createEnv({
     EXA_API_KEY: z.string().min(1),
 
     EMOJI_PROXY_TOKEN: z.string().min(1).optional(),
+
+    // A secret: whoever holds it can report the bot as up.
+    UPPIES_PUSH_URL: z.url({ protocol: /^https?$/ }).optional(),
   },
   runtimeEnv: process.env,
   emptyStringAsUndefined: true,
