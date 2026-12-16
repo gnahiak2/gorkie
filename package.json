@@ -20,6 +20,7 @@
     "postbuild": "bun run scripts/postbuild.ts && cd .mastra/output && bun install && bun run ../../scripts/verify-mastra-patch.ts .",
     "prepare": "lefthook install",
     "start": "mastra start",
+    "test": "bun test",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

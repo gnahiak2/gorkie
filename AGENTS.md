@@ -44,7 +44,7 @@ status, thread-history backfill, and `MastraStateAdapter`.
 
 The agent brain runs on the host. Code execution runs in a per-thread **bubblewrap** sandbox: Mastra's `LocalSandbox` with `isolation: 'bwrap'` over one directory per Slack thread under `SANDBOX_ROOT` (`src/mastra/workspace/sandbox.ts`). Each command gets its own pid namespace, a fresh `/proc`, a tmpfs `/tmp` and read-only system paths, with an empty environment: model keys, Slack tokens, and DB credentials live on the host and never enter the sandbox. Host-side reads and writes of sandbox files go through a contained `LocalFilesystem` (`workspace/filesystem.ts`), never raw `fs`, because the sandbox can plant symlinks. Public repositories clone there with plain `git`; there is no GitHub integration and no way to push.
 
-Every thread's sandbox processes share one cgroup (`workspace/limits.ts`): 50% of one CPU, 1 GB RAM, no swap, a pids cap (`sandbox.limits` in `config.ts`). Commands run for a user in `MODERATORS` are exempt, decided per command from the requesting Slack user; an unknown user is limited. If the cgroup cannot be set up, a limited command fails rather than running unconfined. The sandbox shares the host network, an accepted risk: it can reach the unauthenticated Mastra API and the Docker network (see `TODO.md`).
+Every thread's sandbox processes share one cgroup (`workspace/limits.ts`): 50% of one CPU, 1 GB RAM, no swap, a pids cap (`sandbox.limits` in `config.ts`). Commands run for a user in `MODERATORS` are exempt, decided per command from the requesting Slack user; an unknown user is limited. If the cgroup cannot be set up, `SANDBOX_WITHOUT_CGROUPS` decides: `refuse` (default) fails a limited command rather than running it unconfined, and `fallback` runs it, still inside bwrap, under a host-side watchdog (`workspace/watchdog.ts`: polls `/proc`, kills the thread's commands over the memory or process limit) plus `nice`, `prlimit` and a sized `/tmp`. The fallback is weaker (polled not enforced, no CPU cap) and exists for platforms such as Orchard where no cgroup can be created; there is never an unsandboxed path. `docker-entrypoint.sh` warns and continues when `/sys/fs/cgroup` cannot be made writable, skips only the bounding-set drop when CAP_SETPCAP is missing, and the bot must never run as root. The sandbox shares the host network, an accepted risk: it can reach the unauthenticated Mastra API and the Docker network (see `TODO.md`).
 
 Storage is **Postgres** for agent memory and channel state. Long-term memory uses
 thread-scoped **Observational Memory**.
@@ -98,6 +98,7 @@ After code changes:
 
 1. `bun run typecheck`
 2. `bun run check` (Biome/ultracite) and `bun run check:spelling`
+3. `bun test` (tests live in `tests/`, outside the production build; the real-sandbox ones skip with a printed reason where bubblewrap cannot run)
 
 ## Resources
 

@@ -67,7 +67,7 @@ COPY --chmod=0755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 RUN mkdir -p /sandbox && chown bun:bun /sandbox
 
-# The entrypoint starts as root only to prepare cgroups, then drops to `bun`
-# with every capability removed.
+# The entrypoint starts as root only to prepare cgroups where it can and to hand
+# /sandbox to `bun`, then drops to `bun` with every capability removed.
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/docker-entrypoint.sh"]
 CMD ["bun", ".mastra/output/index.mjs"]

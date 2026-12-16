@@ -124,18 +124,64 @@ accepted risk tracked in [TODO.md](./TODO.md).
 
 Each thread's processes share one cgroup with `cpu.max` at 50% of a core,
 `memory.max` at 1 GB, no swap and a process cap, except for commands run for a
-user in `MODERATORS`. If cgroups cannot be set up, limited commands fail
-instead of running unconfined. Outside Docker the bot sets them up beside its
-own cgroup, which needs a delegated cgroup v2 subtree of its own:
+user in `MODERATORS`. If cgroups cannot be set up, the bot logs a warning at
+startup and `SANDBOX_WITHOUT_CGROUPS` decides: `refuse` (the default) fails
+limited commands instead of running unconfined, and `fallback` runs them under
+the weaker limits below. bubblewrap is mandatory either way; no command ever
+runs outside it. Outside Docker the bot sets cgroups up beside its own cgroup,
+which needs a delegated cgroup v2 subtree of its own:
 
 ```bash
 systemd-run --user --scope -p Delegate=yes bun run dev
 ```
 
 In Docker the entrypoint prepares `SANDBOX_CGROUP_ROOT`, which needs the
-relaxed security options in `docker-compose.yml`. The sandbox shares the host
-network, so a public repository clones with plain `git` inside it, and no
-credential ever enters the sandbox.
+relaxed security options in `docker-compose.yml`. Where it cannot make
+`/sys/fs/cgroup` writable it warns and starts the bot anyway. The sandbox shares
+the host network, so a public repository clones with plain `git` inside it, and
+no credential ever enters the sandbox.
+
+The fallback limits, active only when no cgroup exists and
+`SANDBOX_WITHOUT_CGROUPS=fallback`, are weaker than cgroups:
+
+- A watchdog polls `/proc` every 250 ms while a thread has limited commands
+  running, adds up the resident memory and the processes and threads of all of
+  the thread's commands and their descendants, and kills them when the 1 GB or
+  512 limit is passed. The result's stderr says which limit it hit. A burst
+  between polls can overshoot; `prlimit` (no core files, a per-user process
+  ceiling, a CPU time cap equal to the execution timeout) and the container
+  limit in `docker-compose.yml` are the backstops.
+- CPU has no cap, only `nice -n 10`.
+- `/tmp` is a tmpfs of at most 256 MB per command. Its contents are container
+  memory that no process's resident size shows.
+- There is no address-space limit, because Chrome needs far more than a limit
+  that would bite.
+- If `/proc` cannot be read the commands are killed.
+
+At startup the bot also runs a trivial bubblewrap command with `--unshare-pid`
+and a fresh `/proc` and logs bubblewrap's error if it fails.
+
+### Run on Orchard
+
+Orchard starts the container as root with a handful of capabilities, no
+`SYS_ADMIN`, a read-only `/sys/fs/cgroup`, `no_new_privs`, and a 30 second stop
+window. Under plain runc bubblewrap cannot create namespaces there, so the
+cluster must run pods under gVisor (`runsc`) with `--oci-seccomp=false`, where
+bubblewrap works as `bun` (never as root; the entrypoint still drops to `bun`).
+Set these in the platform, not in `.env`, which Orchard ignores:
+
+- `SANDBOX_WITHOUT_CGROUPS=fallback`
+- `SHUTDOWN_DRAIN_MS=10000`, so the worst-case exit of 25s fits the stop window
+- `deploy.resources`, as in `docker-compose.yml`, because the platform gives
+  128 MB of memory otherwise
+- every secret (`SLACK_*`, `CMD_API_KEY`, `DATABASE_URL`, `CREDENTIALS_KEY`,
+  `EXA_API_KEY`), entered in the platform, since it does not interpolate
+  `${VAR}` or read `env_file`
+- the `/sandbox` volume size, 1 GB by default, raised there: Orchard also reads
+  `driver_opts.size`, but Docker's local driver does not accept it the same way
+
+The entrypoint chowns `/sandbox` to `bun` if the volume mounts as root. This
+setup is not yet proven on a real cluster (see [TODO.md](./TODO.md)).
 
 ### Local Postgres database
 
@@ -157,6 +203,8 @@ including `mastra_ai_spans`, which holds the observability traces.
 | `DATABASE_URL` | yes | Postgres connection string. Also stores Mastra observability traces |
 | `SANDBOX_ROOT` | no | Parent directory of the per-thread sandbox directories. Defaults to `<PROJECT_ROOT>/.sandbox` |
 | `SANDBOX_CGROUP_ROOT` | no | cgroup v2 directory with `cpu`, `memory` and `pids` enabled for children. Unset, the bot bootstraps one beside its own cgroup |
+| `SANDBOX_WITHOUT_CGROUPS` | no | `refuse` (default) fails limited commands when no cgroup can be created; `fallback` runs them under the weaker host-side watchdog and rlimits. See [Sandbox](#sandbox) |
+| `SHUTDOWN_DRAIN_MS` | no | Positive integer, how long running turns get to finish on SIGTERM. Defaults to 120000 in production and 10000 otherwise. The worst-case exit is 2 x this + 5s |
 | `CREDENTIALS_KEY` | yes | Encrypts connected MCP server tokens at rest (`openssl rand -base64 32`) |
 | `EXA_API_KEY` | yes | Exa key, powers `search_web`/`fetch_url` |
 
@@ -175,7 +223,7 @@ src/
     agents/research.ts          Delegated Slack/web research helper agent
     agents/explore.ts           Delegated read-only codebase exploration helper agent
     chat/                       Chat SDK client, handlers, typing status
-    workspace/                  bubblewrap sandbox workspace (per-thread directory, cgroup limits)
+    workspace/                  bubblewrap sandbox workspace (per-thread directory, cgroup limits, fallback watchdog)
     tools/                      Tool registry: Slack, canvas, scheduled tasks, sandbox, web, code mode
     processors/                 Input/output processors (delegated tools, sandbox, tool media)
     prompts/                    System prompt sections (core, personality, Slack, tools)
@@ -192,6 +240,7 @@ bun run dev             # Mastra Studio and the Slack bot
 bun run build           # Production build
 bun run start           # Run the production build
 bun run typecheck
+bun run test            # bun test; real-sandbox tests skip where bubblewrap cannot run
 bun run check           # Biome/ultracite
 bun run check:spelling
 ```

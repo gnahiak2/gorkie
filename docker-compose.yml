@@ -12,20 +12,31 @@ services:
       - sandbox-data:/sandbox
     # bubblewrap needs unprivileged user namespaces, a fresh /proc and mounts,
     # which Docker's default seccomp and AppArmor profiles and masked /proc
-    # paths refuse. SYS_ADMIN is used only by docker-entrypoint.sh to prepare
-    # cgroups before it drops every capability and runs the bot as `bun`.
-    # Never privileged.
+    # paths refuse. SYS_ADMIN is used only by docker-entrypoint.sh to make
+    # /sys/fs/cgroup writable and prepare per-thread cgroups before it drops
+    # every capability and runs the bot as `bun`. Where that is not available
+    # the entrypoint warns and goes on, and SANDBOX_WITHOUT_CGROUPS decides what
+    # limited commands do. Never privileged.
     security_opt:
       - seccomp=unconfined
       - apparmor=unconfined
       - systempaths=unconfined
     cap_add:
       - SYS_ADMIN
+    # A container-wide backstop around everything in it, moderators' commands
+    # included, which the per-thread limits skip. Platforms that read only
+    # deploy.resources apply it as their only limit.
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 4G
     # Socket Mode dials out to Slack, so the server publishes no ports.
     restart: unless-stopped
-    # Production drains background work for 120s on SIGTERM (src/mastra/config.ts),
-    # so the grace period leaves room for the drain plus shutdown.
-    stop_grace_period: 150s
+    # Production drains background work for 120s on SIGTERM (src/mastra/config.ts,
+    # SHUTDOWN_DRAIN_MS overrides it), and Mastra can spend that twice plus 5s,
+    # so the grace period is above the worst-case 2 x 120s + 5s.
+    stop_grace_period: 250s
 
 volumes:
   sandbox-data:

@@ -16,6 +16,7 @@ import { buildAllowlist } from './lib/allowed-users';
 import { logger } from './lib/logger';
 import { slackIdentity } from './observability/slack-identity';
 import { prepareScheduledFire } from './schedule-hooks';
+import { checkSandbox } from './workspace/startup';
 
 process.on('unhandledRejection', (err: unknown) => {
   logger.error('[process] unhandled rejection', { err });
@@ -65,6 +66,7 @@ export const mastra = new Mastra({
 });
 
 await runMigrations();
+await checkSandbox();
 setMastra(mastra);
 
 const channels = orchestrator.getChannels();

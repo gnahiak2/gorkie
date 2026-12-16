@@ -32,6 +32,7 @@ product backlog and is not expected to survive a fork.
   - [ ] CloakBrowser 0.8.0 refuses to download its binary without a license key, so the image build only warns and the stealth wrapper falls back to the plain browser. Provide a key at build time (or drop the wrapper) to restore it.
   - [ ] `agent-browser` and the CloakBrowser wrapper start from the image (`CLOAKBROWSER_CACHE_DIR=/opt/cloakbrowser`), and the non-stealth fallback finds a Chrome: `agent-browser install` ran with `HOME=/opt/agent-browser-home`, which a thread's own `HOME` does not see.
   - [ ] `docker compose down` and `up` keep `/sandbox` files, and a thread directory survives a bot restart.
+- [ ] Prove the Orchard path on a real cluster, which was never done: the entrypoint, the startup check and the fallback limits were exercised only under rootless Docker (runc) and a rootless gVisor with `--oci-seccomp=false` and Orchard's seven capabilities. Check on the platform: the entrypoint warning and the startup fallback warning appear in the logs; `bubblewrap works under the fallback limits` is logged; a non-moderator's over-memory and over-process commands are killed with a `[sandbox] killed:` line; `/sandbox` ends up owned by `bun`; `/proc` of the outer container shows nested pid namespace processes with a resident size (it did under gVisor, `smaps_rollup` is absent there); a SIGTERM exits within the 30 second stop window with `SHUTDOWN_DRAIN_MS=10000` (worst case 25s).
 
 ## CRITICAL (2026-09-13)
 

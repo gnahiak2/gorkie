@@ -71,13 +71,37 @@ function cgroupRoot(): Promise<string> {
 export async function createCgroup(name: string): Promise<string> {
   const dir = join(await cgroupRoot(), name);
   const { cpuQuotaPercent, memoryBytes, pids } = config.limits;
-  await mkdir(dir, { recursive: true });
-  await writeFile(join(dir, 'cpu.max'), `${cpuQuotaPercent * 1000} 100000`);
-  await writeFile(join(dir, 'memory.max'), String(memoryBytes));
-  await writeFile(join(dir, 'memory.swap.max'), '0');
-  await writeFile(join(dir, 'memory.oom.group'), '1');
-  await writeFile(join(dir, 'pids.max'), String(pids));
+  try {
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'cpu.max'), `${cpuQuotaPercent * 1000} 100000`);
+    await writeFile(join(dir, 'memory.max'), String(memoryBytes));
+    await writeFile(join(dir, 'memory.swap.max'), '0');
+    await writeFile(join(dir, 'memory.oom.group'), '1');
+    await writeFile(join(dir, 'pids.max'), String(pids));
+  } catch (error) {
+    // A cgroup missing a limit is worse than none, since the caller would
+    // treat it as limited.
+    await rmdir(dir).catch(() => undefined);
+    throw error;
+  }
   return dir;
+}
+
+let cgroupsMissing = false;
+
+export function cgroupsKnownMissing(): boolean {
+  return cgroupsMissing;
+}
+
+// A throwaway cgroup exercises every step a thread's cgroup needs.
+export async function probeCgroups(): Promise<Error | undefined> {
+  try {
+    await removeCgroup(await createCgroup(`probe-${process.pid}`));
+    cgroupsMissing = false;
+  } catch (error) {
+    cgroupsMissing = true;
+    return error instanceof Error ? error : new Error(String(error));
+  }
 }
 
 export async function killCgroup(dir: string): Promise<void> {

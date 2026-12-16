@@ -46,6 +46,13 @@ export const env = createEnv({
     // cgroup v2 directory with the cpu, memory and pids controllers enabled for
     // children. Unset, the bot bootstraps one beside its own cgroup.
     SANDBOX_CGROUP_ROOT: z.string().min(1).optional(),
+    // What a limited command does when no cgroup can be created. `refuse`
+    // fails it; `fallback` runs it under the host-side watchdog and rlimits.
+    SANDBOX_WITHOUT_CGROUPS: z.enum(['refuse', 'fallback']).default('refuse'),
+
+    // Overrides the shutdown drain, for a platform whose stop window is shorter
+    // than the production default.
+    SHUTDOWN_DRAIN_MS: z.coerce.number().int().positive().optional(),
 
     CREDENTIALS_KEY: z
       .base64()

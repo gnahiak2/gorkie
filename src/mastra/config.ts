@@ -9,6 +9,20 @@ export const sandbox = {
   // Applies to every command of a thread's sandbox, background ones included.
   // Users in MODERATORS are exempt.
   limits: { cpuQuotaPercent: 50, memoryBytes: 1024 ** 3, pids: 512 },
+  // Used only when no cgroup can be created and SANDBOX_WITHOUT_CGROUPS is
+  // `fallback`. A thread's limits above are enforced by a host-side watchdog
+  // that polls /proc; the rest are kernel backstops for the gaps between polls.
+  fallback: {
+    pollMs: 250,
+    niceness: 10,
+    // RLIMIT_NPROC counts every process of the uid across all threads, so this
+    // only stops a runaway between polls. It sits above maxJobs x pids for a
+    // few busy threads; the per-thread count is the watchdog's.
+    nprocCeiling: 4096,
+    // Each command gets its own tmpfs /tmp, which is container memory the
+    // watchdog cannot see in any process's RSS.
+    tmpBytes: 256 * 1024 ** 2,
+  },
   // An in-memory sandbox idle this long is destroyed; its files stay on disk.
   idleMs: 30 * 60 * 1000,
   sweepMs: 5 * 60 * 1000,
@@ -77,9 +91,11 @@ export const send = {
 };
 
 export const shutdown = {
-  // Mastra can spend this twice on SIGTERM, so a process manager's stop
-  // timeout must exceed double it.
-  drainTimeoutMs: env.NODE_ENV === 'production' ? 120_000 : 10_000,
+  // Mastra can spend this twice on SIGTERM (the HTTP drain, then the workers),
+  // plus 5s to close down, so the worst-case exit is 2 x drain + 5s and a
+  // process manager's stop timeout must exceed that.
+  drainTimeoutMs:
+    env.SHUTDOWN_DRAIN_MS ?? (env.NODE_ENV === 'production' ? 120_000 : 10_000),
   abortLeadMs: 10_000,
 };
 

@@ -15,5 +15,5 @@
     },
     "ignoreDeprecations": "6.0"
   },
-  "include": ["src/**/*", "scripts/**/*", "*.ts"]
+  "include": ["src/**/*", "scripts/**/*", "tests/**/*", "*.ts"]
 }
