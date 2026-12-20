@@ -61,6 +61,8 @@ Should kumo respond to the newest messages?`;
       output: Output.choice({ options: ['yes', 'no'] }),
       maxOutputTokens: config.maxTokens.output,
       providerOptions: { commandcode: { reasoningEffort: 'low' } },
+      // Same value as `sessionHeaders` in providers.ts: the Slack thread.
+      headers: { 'CommandCode-Session-Id': thread.id },
       maxRetries: 1,
       abortSignal: AbortSignal.timeout(config.timeoutMs),
     });
