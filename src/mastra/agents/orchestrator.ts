@@ -39,7 +39,11 @@ import { turnFooter } from '../processors/turn-footer';
 import { workingModel } from '../processors/working-model';
 import { instructions } from '../prompts';
 import { contextPrompt } from '../prompts/context';
-import { agentModel, summarizer as summarizerModel } from '../providers';
+import {
+  agentModel,
+  summarizer as summarizerModel,
+  titleModel,
+} from '../providers';
 import { workspaceCodeModePrompt } from '../tools/code-mode/slack';
 import { deferredTools, orchestratorTools } from '../tools/toolsets';
 import { workspace } from '../workspace';
@@ -174,7 +178,7 @@ const orchestrator = new Agent({
     options: {
       lastMessages: 20,
       generateTitle: {
-        model: summarizerModel[0].model,
+        model: titleModel,
         instructions:
           'Write a specific 3-6 word title in the conversation language. Preserve exact names, file paths, and technical terms. Return only the title, no quotes or trailing punctuation.',
       },
