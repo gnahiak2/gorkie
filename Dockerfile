@@ -11,7 +11,9 @@ COPY patches ./patches
 RUN bun install --frozen-lockfile --ignore-scripts
 
 COPY . .
-RUN bun run build
+# Mastra's own install of the output has no lockfile, and `postbuild` repeats it
+# with one.
+RUN MASTRA_BUILD_SKIP_INSTALL=true bun run build
 
 FROM oven/bun:1.4.2-slim AS runtime
 
