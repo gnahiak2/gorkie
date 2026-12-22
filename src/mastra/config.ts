@@ -101,6 +101,10 @@ export const shutdown = {
 
 export const subagent = {
   maxSteps: 50,
+  // Must exceed the 15-minute task timeout, or a running subagent's thread
+  // could be evicted under it.
+  memoryIdleMs: 30 * 60 * 1000,
+  memorySweepMs: 5 * 60 * 1000,
 };
 
 export const wrapUp = {
