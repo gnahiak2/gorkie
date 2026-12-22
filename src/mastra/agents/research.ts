@@ -3,10 +3,9 @@ import {
   ProviderHistoryCompat,
   TokenLimiterProcessor,
 } from '@mastra/core/processors';
-import { InMemoryStore } from '@mastra/core/storage';
-import { Memory } from '@mastra/memory';
 import { agent as config, subagent } from '../config';
 import { defaultErrorProcessors } from '../lib/error-handling';
+import { subagentMemory } from '../lib/subagent-memory';
 import { sandbox } from '../processors/sandbox';
 import { moveToolImages } from '../processors/tool-media';
 import { workingModel } from '../processors/working-model';
@@ -31,7 +30,7 @@ export const researchAgent = new Agent({
   model: agentModel,
   errorProcessors: defaultErrorProcessors(),
   maxProcessorRetries: config.maxProcessorRetries,
-  memory: new Memory({ storage: new InMemoryStore() }),
+  memory: subagentMemory(),
   tools: async () => ({
     slack: (await slackCodeMode()).tool,
     search_web: searchWebTool,

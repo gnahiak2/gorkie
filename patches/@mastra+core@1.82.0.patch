@@ -392,7 +392,17 @@
  			state.render = rebuilt ?? null;
  			return rebuilt ?? void 0;
  		}
-@@ -60983,7 +61180,7 @@
+@@ -60141,8 +60338,9 @@
+ 	async queueDepth(threadId) {
+ 		return this.queues.get(threadId)?.length ?? 0;
+ 	}
+ 	cleanExpiredLocks() {
+ 		const now = Date.now();
+ 		for (const [id, lock] of this.locks) if (lock.expiresAt <= now) this.locks.delete(id);
++		for (const entries of [this.cache, this.lists]) for (const [key, entry] of entries) if (entry.expiresAt !== null && entry.expiresAt <= now) entries.delete(key);
+ 	}
+ 	/**
+@@ -60983,7 +61181,7 @@
  							return;
  						}
  						const actorId = event.user?.userId;
@@ -401,7 +411,7 @@
  							this.log("info", `Ignoring tool approval action from ${actorId}: only ${requesterId} may answer`, {
  								...actionEventContext,
  								requesterId
-@@ -62021,8 +62218,8 @@
+@@ -62021,8 +62219,8 @@
  	* `Thread` handle, which the Chat SDK materializes from the stored external id
  	* via `chat.thread(externalThreadId)`.
  	*/
@@ -412,7 +422,7 @@
  	}
  	/**
  	* The channel context and render context for a run on a channel-backed
-@@ -62047,7 +62244,7 @@
+@@ -62047,7 +62245,7 @@
  			render
  		};
  	}
@@ -421,7 +431,7 @@
  		const storage = this.getMastra()?.getStorage();
  		if (!storage) return null;
  		const memoryStore = await storage.getStore("memory");
-@@ -62066,7 +62263,7 @@
+@@ -62066,7 +62264,7 @@
  		const storedIsDM = thread.metadata?.[IS_DM_KEY];
  		const isDM = typeof storedIsDM === "boolean" ? storedIsDM : chatThread.isDM;
  		if (!sender && isDM === chatThread.isDM) return {
@@ -430,7 +440,7 @@
  			sender
  		};
  		const { Message: ChatMessage, ThreadImpl } = await getChatModule();
-@@ -62096,7 +62293,7 @@
+@@ -62096,7 +62294,7 @@
  			stateAdapter: this.stateAdapter
  		});
  		return {
@@ -439,7 +449,7 @@
  			sender
  		};
  	}
-@@ -62162,7 +62359,7 @@
+@@ -62162,7 +62360,7 @@
  		let statusSent = false;
  		try {
  			for await (const chunk of stream) {
@@ -448,7 +458,7 @@
  					let result;
  					try {
  						result = typingStatusFn(chunk, {
-@@ -62195,7 +62392,7 @@
+@@ -62195,7 +62393,7 @@
  				yield chunk;
  			}
  		} finally {
@@ -457,7 +467,7 @@
  				this.log("debug", "Typing clear failed (best-effort)", {
  					platform,
  					threadId: chatThread.id,
-@@ -78722,7 +78919,13 @@
+@@ -78722,7 +78920,13 @@
  					});
  					await options.onError?.({ error });
  				},
@@ -472,7 +482,7 @@
  				abortSignal: options.abortSignal
  			},
  			activeTools: options.activeTools,
-@@ -83130,7 +83333,7 @@
+@@ -83130,7 +83334,7 @@
  							let delegatedPause = {};
  							for await (const chunk of streamResult.fullStream) {
  								if (context?.writer) {
@@ -481,7 +491,7 @@
  									else await context.writer.write(chunk);
  								}
  								if (chunk.type === "data-tool-call-approval") {
-@@ -83222,7 +83425,7 @@
+@@ -83222,7 +83426,7 @@
  							let fullText = "";
  							for await (const chunk of streamResult.fullStream) {
  								if (context?.writer) {
@@ -884,7 +894,17 @@
  			state.render = rebuilt ?? null;
  			return rebuilt ?? void 0;
  		}
-@@ -60988,7 +61185,7 @@
+@@ -60146,8 +60343,9 @@
+ 	async queueDepth(threadId) {
+ 		return this.queues.get(threadId)?.length ?? 0;
+ 	}
+ 	cleanExpiredLocks() {
+ 		const now = Date.now();
+ 		for (const [id, lock] of this.locks) if (lock.expiresAt <= now) this.locks.delete(id);
++		for (const entries of [this.cache, this.lists]) for (const [key, entry] of entries) if (entry.expiresAt !== null && entry.expiresAt <= now) entries.delete(key);
+ 	}
+ 	/**
+@@ -60988,7 +61186,7 @@
  							return;
  						}
  						const actorId = event.user?.userId;
@@ -893,7 +913,7 @@
  							this.log("info", `Ignoring tool approval action from ${actorId}: only ${requesterId} may answer`, {
  								...actionEventContext,
  								requesterId
-@@ -62026,8 +62223,8 @@
+@@ -62026,8 +62224,8 @@
  	* `Thread` handle, which the Chat SDK materializes from the stored external id
  	* via `chat.thread(externalThreadId)`.
  	*/
@@ -904,7 +924,7 @@
  	}
  	/**
  	* The channel context and render context for a run on a channel-backed
-@@ -62052,7 +62249,7 @@
+@@ -62052,7 +62250,7 @@
  			render
  		};
  	}
@@ -913,7 +933,7 @@
  		const storage = this.getMastra()?.getStorage();
  		if (!storage) return null;
  		const memoryStore = await storage.getStore("memory");
-@@ -62071,7 +62268,7 @@
+@@ -62071,7 +62269,7 @@
  		const storedIsDM = thread.metadata?.[IS_DM_KEY];
  		const isDM = typeof storedIsDM === "boolean" ? storedIsDM : chatThread.isDM;
  		if (!sender && isDM === chatThread.isDM) return {
@@ -922,7 +942,7 @@
  			sender
  		};
  		const { Message: ChatMessage, ThreadImpl } = await getChatModule();
-@@ -62101,7 +62298,7 @@
+@@ -62101,7 +62299,7 @@
  			stateAdapter: this.stateAdapter
  		});
  		return {
@@ -931,7 +951,7 @@
  			sender
  		};
  	}
-@@ -62167,7 +62364,7 @@
+@@ -62167,7 +62365,7 @@
  		let statusSent = false;
  		try {
  			for await (const chunk of stream) {
@@ -940,7 +960,7 @@
  					let result;
  					try {
  						result = typingStatusFn(chunk, {
-@@ -62200,7 +62397,7 @@
+@@ -62200,7 +62398,7 @@
  				yield chunk;
  			}
  		} finally {
@@ -949,7 +969,7 @@
  				this.log("debug", "Typing clear failed (best-effort)", {
  					platform,
  					threadId: chatThread.id,
-@@ -78727,7 +78924,13 @@
+@@ -78727,7 +78925,13 @@
  					});
  					await options.onError?.({ error });
  				},
@@ -964,7 +984,7 @@
  				abortSignal: options.abortSignal
  			},
  			activeTools: options.activeTools,
-@@ -83135,7 +83338,7 @@
+@@ -83135,7 +83339,7 @@
  							let delegatedPause = {};
  							for await (const chunk of streamResult.fullStream) {
  								if (context?.writer) {
@@ -973,7 +993,7 @@
  									else await context.writer.write(chunk);
  								}
  								if (chunk.type === "data-tool-call-approval") {
-@@ -83227,7 +83430,7 @@
+@@ -83227,7 +83431,7 @@
  							let fullText = "";
  							for await (const chunk of streamResult.fullStream) {
  								if (context?.writer) {
