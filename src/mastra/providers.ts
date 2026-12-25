@@ -67,6 +67,19 @@ async function preferLastWorking(
   return matches.length ? [...matches, ...rest] : models;
 }
 
+// DeepSeek's own API, the last rung: reached only when every CommandCode entry
+// has failed, as when its credit runs out. It is a router config so the key
+// comes from `env`, and `modelSlug` reads nothing from it, so
+// `preferLastWorking` never moves it ahead of CommandCode.
+const directDeepSeek: ModelWithRetries[] = env.DEEPSEEK_API_KEY
+  ? [
+      {
+        model: { id: 'deepseek/deepseek-flash', apiKey: env.DEEPSEEK_API_KEY },
+        maxRetries: 3,
+      },
+    ]
+  : [];
+
 const agentModels: ModelWithRetries[] = [
   {
     model: 'commandcode/deepseek/deepseek-v4.1-flash',
@@ -78,6 +91,7 @@ const agentModels: ModelWithRetries[] = [
     maxRetries: 3,
     headers: sessionHeaders,
   },
+  ...directDeepSeek,
 ];
 
 export const agentModel = () => preferLastWorking(agentModels);
@@ -112,6 +126,7 @@ export const summarizer: ModelWithRetries[] = [
     maxRetries: 3,
     headers: sessionHeaders,
   },
+  ...directDeepSeek,
 ];
 
 // Title generation takes one model, not a fallback ladder, so the header

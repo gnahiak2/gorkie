@@ -37,6 +37,9 @@ export const env = createEnv({
     MODERATORS: idList.pipe(z.array(slackUserIdSchema)),
 
     CMD_API_KEY: z.string().min(1),
+    // Adds DeepSeek's own API as the last model rung. Unset, CommandCode is the
+    // only provider.
+    DEEPSEEK_API_KEY: z.string().min(1).optional(),
 
     DATABASE_URL: z.url(),
 

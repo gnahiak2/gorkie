@@ -325,6 +325,20 @@ Two surfaces that are shipped, reachable by real people, and never verified end 
 
 ## Known issues
 
+- [x] [Models] With only CommandCode configured, an empty balance or an outage
+  there stopped every reply. An optional `DEEPSEEK_API_KEY` adds DeepSeek's own
+  `deepseek-flash` (1M input, 384K output) as the last rung of the agent and
+  summarizer ladders in `src/mastra/providers.ts`. Routed as `deepseek/` so
+  Mastra loads `@ai-sdk/deepseek`, which sends `reasoning_content` back on tool
+  turns. Title generation stays on CommandCode, since it takes one model and not
+  a ladder.
+- [ ] [Models] The relevance check in `src/mastra/chat/gate.ts` has no fallback,
+  so with CommandCode down a follow-up without a mention gets no answer.
+  DeepSeek's provider is AI SDK v4, and Mastra's vendored v4 types are not
+  assignable to `ai`'s (`finishReason` gained `interrupted`).
+- [ ] [Models] Check a live fallback turn with the key set and CommandCode
+  failing: a tool call and an image.
+
 Stop and DM search bugs (2026-11-22):
 
 - [x] `!stop` posted both the orchestrator's abort notice ("that turn stopped
