@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
+import { serve } from '@hono/node-server';
 import { ConsoleLogger } from 'chat';
 import { SlackAgentAdapter } from '@/mastra/chat/adapter';
 import { webhook as webhookConfig } from '@/mastra/config';
@@ -454,4 +455,33 @@ describe('shutdown', () => {
     await Bun.sleep(0);
     expect(listener.pending()).toBe(0);
   });
+});
+
+test('answers after a Hono server has replaced the global Response', async () => {
+  const native = { Request, Response };
+  const { url } = startServer();
+  const other = serve({ fetch: () => new Response('ok'), port: 0 });
+  try {
+    expect(Response).not.toBe(native.Response);
+    const health = await fetch(`${url}/slack/kumo/healthz`);
+    expect(health.status).toBe(200);
+    expect(await health.text()).toBe('kumo ok');
+    const missing = await fetch(`${url}/api/agents`);
+    expect(missing.status).toBe(404);
+    const unsigned = await fetch(`${url}/slack/kumo/events`, {
+      body: '{}',
+      method: 'POST',
+    });
+    expect(unsigned.status).toBe(401);
+    expect(await unsigned.text()).toBe('Invalid signature');
+  } finally {
+    other.close();
+    for (const [name, value] of Object.entries(native)) {
+      Object.defineProperty(globalThis, name, {
+        configurable: true,
+        value,
+        writable: true,
+      });
+    }
+  }
 });
