@@ -14,7 +14,6 @@ import { backgroundTasks as backgroundTaskConfig, shutdown } from './config';
 import { postgresStore, runMigrations } from './db';
 import { buildAllowlist } from './lib/allowed-users';
 import { logger } from './lib/logger';
-import { startUptimePings } from './lib/uptime';
 import { slackIdentity } from './observability/slack-identity';
 import { prepareScheduledFire } from './schedule-hooks';
 import { startWebhookListener } from './webhook/listener';
@@ -102,12 +101,6 @@ channels
     await mastra.startWorkers();
     webhookListener.markReady();
     logger.info('[agent] online');
-    if (env.UPPIES_PUSH_URL) {
-      startUptimePings({
-        isReady: () => webhookListener.isReady(),
-        url: env.UPPIES_PUSH_URL,
-      });
-    }
   })
   .catch((err: unknown) => {
     logger.error('[agent] initialization failed', { err });

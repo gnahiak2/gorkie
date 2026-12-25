@@ -19,7 +19,6 @@ const dummy = {
   SLACK_BOT_TOKEN: 'xoxb-dummy',
   SLACK_SIGNING_SECRET: 'dummy',
   SLACK_USER_TOKEN: 'xoxp-dummy',
-  UPPIES_PUSH_URL: '',
   WEBHOOK_PORT: '',
 };
 Object.assign(process.env, dummy);

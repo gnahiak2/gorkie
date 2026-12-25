@@ -44,7 +44,7 @@ typing status, thread-history backfill, and `MastraStateAdapter`.
 
 Slack traffic reaches a separate minimal Bun listener
 (`src/mastra/webhook/listener.ts`) on `0.0.0.0:WEBHOOK_PORT` (default 3000)
-serving only `POST /slack/kumo/events` and `GET /healthz`. Every webhook request is
+serving only `POST /slack/kumo/events` and `GET`/`HEAD /slack/kumo/healthz`. Every webhook request is
 signature-verified by the Slack adapter with `SLACK_SIGNING_SECRET` before
 dispatch, and the listener returns 503 until channels and events are ready.
 The Mastra API has no auth of its own and stays bound to `HOST` (default

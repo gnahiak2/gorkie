@@ -14,8 +14,8 @@ The bot is a long-lived Bun process. [Mastra][mastra]'s built-in
 [channels][channels] feature handles Slack events, wiring the [Vercel Chat
 SDK][chat-sdk] Slack adapter to HTTP webhooks while the agent runs on Mastra's
 native runtime. A minimal Bun listener serves `POST /slack/kumo/events` (every
-request signature-verified by the adapter) and `GET /healthz` on
-`WEBHOOK_PORT`; the Mastra API stays bound to loopback. Each Slack thread gets
+request signature-verified by the adapter) and `GET`/`HEAD /slack/kumo/healthz`
+on `WEBHOOK_PORT`; the Mastra API stays bound to loopback. Each Slack thread gets
 its own [bubblewrap][bwrap] sandbox directory, so Kumo runs commands and
 inspects files without exposing the host's files or environment.
 
@@ -109,7 +109,11 @@ Set Slack's Event Subscriptions request URL, Interactivity request URL, and the
 `/kumo` slash command URL to `https://<your-tunnel-host>/slack/kumo/events`. The
 Mastra API on `HOST` (`127.0.0.1` by default) stays unreachable from outside;
 do not forward it through the tunnel. It logs `[agent] online` once ready, and
-`GET /healthz` answers 200 from then on (503 before).
+`GET`/`HEAD /slack/kumo/healthz` answers 200 from then on (503 before). Point an
+external HTTP monitor at `https://YOUR_DOMAIN/slack/kumo/healthz`. A ready
+`GET` has the body `kumo ok`, for a monitor that matches a keyword. It shows
+the listener is ready and reachable, not that Slack tokens or model providers
+work.
 
 Do not point the same Slack app's request URLs at two running instances; the
 same signed event would be dispatched twice. A reverse proxy in front of the
@@ -219,7 +223,7 @@ including `mastra_ai_spans`, which holds the observability traces.
 |---|---|---|
 | `SLACK_BOT_TOKEN` | yes | Bot User OAuth token (`xoxb-…`) |
 | `SLACK_SIGNING_SECRET` | yes | Slack app signing secret from Basic Information, used to verify every webhook request (signature and 5 minute timestamp window) |
-| `WEBHOOK_PORT` | no | Port for the public webhook listener (`POST /slack/kumo/events`, `GET /healthz`), bound on `0.0.0.0`. Defaults to 3000 and must differ from the Mastra server port (4111 by default, or `PORT`) |
+| `WEBHOOK_PORT` | no | Port for the public webhook listener (`POST /slack/kumo/events`, `GET`/`HEAD /slack/kumo/healthz`), bound on `0.0.0.0`. Defaults to 3000 and must differ from the Mastra server port (4111 by default, or `PORT`) |
 | `SLACK_USER_TOKEN` | yes | Slack user token, not the bot token, used for public-channel search. Mint it with `search:read.public` only; Kumo verifies the granted scopes on first use and refuses the token if it also carries `search:read.im`, `search:read.mpim`, or `search:read.private`. See [docs/slack-search.md](docs/slack-search.md) |
 | `OPT_IN_CHANNEL` | no | Slack channel id gating access to members only (opt-in allowlist); unset means everyone is allowed |
 | `LOGS_CHANNEL` | no | Slack channel id where ban and unban cards are posted (invite the bot); unset means no card is posted |
@@ -232,7 +236,6 @@ including `mastra_ai_spans`, which holds the observability traces.
 | `SANDBOX_WITHOUT_CGROUPS` | no | `refuse` (default) fails limited commands when no cgroup can be created; `fallback` runs them under the weaker host-side watchdog and rlimits. See [Sandbox](#sandbox) |
 | `SHUTDOWN_DRAIN_MS` | no | Positive integer, how long running turns get to finish on SIGTERM. Defaults to 120000 in production and 10000 otherwise. The worst-case exit is 2 x this + 5s |
 | `CREDENTIALS_KEY` | yes | Encrypts connected MCP server tokens at rest (`openssl rand -base64 32`) |
-| `UPPIES_PUSH_URL` | no | Private URL of an [Uppies](https://github.com/schmayterling/uppies) push monitor, called every minute while the webhook listener is ready. Set the monitor's interval to 120 seconds |
 | `EXA_API_KEY` | yes | Exa key, powers `search_web`/`fetch_url` |
 
 See [`.env.example`](./.env.example) for the full annotated list.
@@ -250,7 +253,7 @@ src/
     agents/research.ts          Delegated Slack/web research helper agent
     agents/explore.ts           Delegated read-only codebase exploration helper agent
     chat/                       Chat SDK client, handlers, typing status
-    webhook/                    Slack HTTP listener (POST /slack/kumo/events, GET /healthz) and shutdown worker
+    webhook/                    Slack HTTP listener (POST /slack/kumo/events, GET/HEAD /slack/kumo/healthz) and shutdown worker
     workspace/                  bubblewrap sandbox workspace (per-thread directory, cgroup limits, fallback watchdog)
     tools/                      Tool registry: Slack, canvas, scheduled tasks, sandbox, web, code mode
     processors/                 Input/output processors (delegated tools, sandbox, tool media)
@@ -259,9 +262,9 @@ src/
 ```
 
 Constructing the Mastra instance registers the agent. The entry point starts
-the Slack webhook listener before channels initialise, answers `GET /healthz`
-with 503 until events are registered, and stops accepting new requests before
-draining running turns on shutdown.
+the Slack webhook listener before channels initialise, answers `GET`/`HEAD
+/slack/kumo/healthz` with 503 until events are registered, and stops accepting
+new requests before draining running turns on shutdown.
 
 ## Development
 

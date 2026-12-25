@@ -172,17 +172,46 @@ const slashCommandPayload = new URLSearchParams({
 }).toString();
 
 describe('readiness', () => {
-  test('healthz is 503 before ready and 200 once ready, with no body', async () => {
+  test('healthz answers GET and HEAD with 503 before ready and 200 with the keyword once ready', async () => {
     const { listener, url } = startServer({ ready: false });
-    const before = await fetch(`${url}/healthz`);
-    expect(before.status).toBe(503);
-    expect(await before.text()).toBe('');
+    for (const method of ['GET', 'HEAD'] as const) {
+      // biome-ignore lint/performance/noAwaitInLoops: two methods
+      const before = await fetch(`${url}/slack/kumo/healthz`, { method });
+      expect(before.status).toBe(503);
+      expect(before.headers.get('cache-control')).toBe('no-store');
+      expect(await before.text()).toBe('');
+    }
 
     listener.markReady();
 
-    const after = await fetch(`${url}/healthz`);
-    expect(after.status).toBe(200);
-    expect(await after.text()).toBe('');
+    for (const method of ['GET', 'HEAD'] as const) {
+      // biome-ignore lint/performance/noAwaitInLoops: two methods
+      const after = await fetch(`${url}/slack/kumo/healthz`, { method });
+      expect(after.status).toBe(200);
+      expect(after.headers.get('cache-control')).toBe('no-store');
+      expect(after.headers.get('content-type')).toBe(
+        'text/plain; charset=utf-8'
+      );
+      expect(await after.text()).toBe(method === 'GET' ? 'kumo ok' : '');
+    }
+  });
+
+  test('the old healthz path answers 404', async () => {
+    const { url } = startServer();
+    for (const method of ['GET', 'HEAD'] as const) {
+      // biome-ignore lint/performance/noAwaitInLoops: two methods
+      const response = await fetch(`${url}/healthz`, { method });
+      expect(response.status).toBe(404);
+    }
+  });
+
+  test('other methods on the healthz path answer 404', async () => {
+    const { url } = startServer();
+    for (const method of ['POST', 'PUT'] as const) {
+      // biome-ignore lint/performance/noAwaitInLoops: two methods
+      const response = await fetch(`${url}/slack/kumo/healthz`, { method });
+      expect(response.status).toBe(404);
+    }
   });
 
   test('POST answers 503 before ready so Slack retries, and dispatches nothing', async () => {
@@ -334,7 +363,11 @@ describe('routing', () => {
       ['POST', '/slack/events'],
       ['GET', '/slack/events'],
       ['GET', '/slack/kumo/events'],
-      ['POST', '/healthz'],
+      ['GET', '/healthz'],
+      ['HEAD', '/healthz'],
+      ['POST', '/slack/kumo/healthz'],
+      ['PUT', '/slack/kumo/healthz'],
+      ['GET', '/slack/kumo/healthz/extra'],
       ['GET', '/api'],
       ['GET', '/api/agents'],
       ['POST', '/api/agents/orchestrator/channels/slack/webhook'],
@@ -394,7 +427,6 @@ describe('shutdown', () => {
     expect(response.status).toBe(200);
     expect(await response.text()).toBe('ok');
     await stopping;
-    expect(listener.isReady()).toBe(false);
     await expect(fetch(url, { method: 'POST', body: '{}' })).rejects.toThrow();
   });
 

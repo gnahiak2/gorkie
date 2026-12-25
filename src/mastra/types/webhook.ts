@@ -4,7 +4,6 @@ export type WebhookHandler = (
 ) => Promise<Response>;
 
 export interface WebhookListener {
-  isReady: () => boolean;
   markReady: () => void;
   pending: () => number;
   readonly port: number;
