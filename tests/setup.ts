@@ -8,6 +8,7 @@ const dummy = {
   CMD_API_KEY: 'dummy',
   CREDENTIALS_KEY: Buffer.alloc(32, 1).toString('base64'),
   DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
+  DEEPSEEK_API_KEY: '',
   EXA_API_KEY: 'dummy',
   MODERATORS: 'U0MODERATOR',
   NODE_ENV: 'test',

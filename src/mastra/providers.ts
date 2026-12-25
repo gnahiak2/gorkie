@@ -11,7 +11,9 @@ import {
 } from '@mastra/core/request-context';
 import { env } from '@/env';
 import { channelContext } from './lib/context';
+import { currentProvider } from './lib/provider';
 import { recallModel, slugOf } from './lib/working-model';
+import type { ModelProvider } from './types';
 
 // CommandCode's Provider API answers 400 `session_id_required` to a request
 // without this header from 2026-12-23 00:00 UTC, and requests that share a
@@ -47,11 +49,14 @@ function modelSlug(entry: ModelWithRetries): string | undefined {
   }
 }
 
-async function preferLastWorking(
-  models: ModelWithRetries[]
-): Promise<ModelWithRetries[]> {
-  const lastGoodSlug = await recallModel();
-  if (!lastGoodSlug) {
+function orderCommandCode({
+  lastWorkingSlug,
+  models,
+}: {
+  lastWorkingSlug?: string;
+  models: ModelWithRetries[];
+}): ModelWithRetries[] {
+  if (!lastWorkingSlug) {
     return models;
   }
   const matches: ModelWithRetries[] = [];
@@ -59,49 +64,106 @@ async function preferLastWorking(
   for (const entry of models) {
     const slug = modelSlug(entry);
     const same =
-      slug === lastGoodSlug ||
-      slug?.endsWith(`/${lastGoodSlug}`) ||
-      lastGoodSlug.endsWith(`/${slug}`);
+      slug === lastWorkingSlug ||
+      slug?.endsWith(`/${lastWorkingSlug}`) ||
+      lastWorkingSlug.endsWith(`/${slug}`);
     (slug && same ? matches : rest).push(entry);
   }
   return matches.length ? [...matches, ...rest] : models;
 }
 
-// DeepSeek's own API, the last rung: reached only when every CommandCode entry
-// has failed, as when its credit runs out. It is a router config so the key
-// comes from `env`, and `modelSlug` reads nothing from it, so
-// `preferLastWorking` never moves it ahead of CommandCode.
-const directDeepSeek: ModelWithRetries[] = env.DEEPSEEK_API_KEY
-  ? [
-      {
-        model: { id: 'deepseek/deepseek-flash', apiKey: env.DEEPSEEK_API_KEY },
-        maxRetries: 3,
-      },
-    ]
-  : [];
+function commandCodeModels(): ModelWithRetries[] {
+  return [
+    {
+      model: 'commandcode/deepseek/deepseek-v4.1-flash',
+      maxRetries: 3,
+      headers: sessionHeaders,
+    },
+    {
+      model: 'commandcode/google/gemini-3.5-flash',
+      maxRetries: 3,
+      headers: sessionHeaders,
+    },
+  ];
+}
 
-const agentModels: ModelWithRetries[] = [
-  {
-    model: 'commandcode/deepseek/deepseek-v4.1-flash',
-    maxRetries: 3,
-    headers: sessionHeaders,
-  },
-  {
-    model: 'commandcode/google/gemini-3.5-flash',
-    maxRetries: 3,
-    headers: sessionHeaders,
-  },
-  ...directDeepSeek,
-];
+export function modelLadder({
+  deepseekApiKey,
+  lastWorkingSlug,
+  provider,
+}: {
+  deepseekApiKey?: string;
+  lastWorkingSlug?: string;
+  provider: ModelProvider;
+}): ModelWithRetries[] {
+  const commandCode = orderCommandCode({
+    lastWorkingSlug,
+    models: commandCodeModels(),
+  });
+  // The direct DeepSeek entry carries no headers: the session header holds a
+  // Slack thread id and must not be sent to DeepSeek.
+  const deepseek: ModelWithRetries[] = deepseekApiKey
+    ? [
+        {
+          model: { id: 'deepseek/deepseek-flash', apiKey: deepseekApiKey },
+          maxRetries: 3,
+        },
+      ]
+    : [];
+  return provider === 'deepseek' && deepseek.length > 0
+    ? [...deepseek, ...commandCode]
+    : [...commandCode, ...deepseek];
+}
 
-export const agentModel = () => preferLastWorking(agentModels);
+async function currentLadder(): Promise<ModelWithRetries[]> {
+  const [provider, lastWorkingSlug] = await Promise.all([
+    currentProvider(),
+    recallModel(),
+  ]);
+  return modelLadder({
+    deepseekApiKey: env.DEEPSEEK_API_KEY,
+    lastWorkingSlug,
+    provider,
+  });
+}
+
+export const agentModel = currentLadder;
+export const summarizer = currentLadder;
 
 // `chat/gate.ts` hands the model straight to `ai`'s `generateText`, which cannot
 // call Mastra's router wrapper (its doGenerate hands back a stream) or the AI SDK
 // v4 models from Mastra's vendored provider types, so resolve the raw v2/v3 one.
 const modelsDev = new ModelsDevGateway(PROVIDER_REGISTRY);
 
+// Mastra's registry entry for `deepseek` resolves to its vendored AI SDK v4
+// model, which `ai`'s generateText cannot take. Registering the same endpoint
+// under another provider id takes the gateway's OpenAI-compatible path, which
+// returns a v3 model.
+const deepseekModelsDev = new ModelsDevGateway({
+  'deepseek-openai': {
+    url: 'https://api.deepseek.com',
+    apiKeyEnvVar: 'DEEPSEEK_API_KEY',
+    name: 'DeepSeek',
+    models: ['deepseek-flash'],
+    gateway: 'models.dev',
+  },
+});
+
 export async function gate() {
+  const provider = await currentProvider();
+  if (provider === 'deepseek' && env.DEEPSEEK_API_KEY) {
+    const model = await deepseekModelsDev.resolveLanguageModel({
+      providerId: 'deepseek-openai',
+      modelId: 'deepseek-flash',
+      apiKey: env.DEEPSEEK_API_KEY,
+    });
+    if (model.specificationVersion === 'v4') {
+      throw new Error(
+        'DeepSeek gate model resolved to an AI SDK v4 model, which ai cannot call'
+      );
+    }
+    return { model, provider: 'deepseek' };
+  }
   const model = await modelsDev.resolveLanguageModel({
     providerId: 'commandcode',
     modelId: 'deepseek/deepseek-v4.1-flash',
@@ -112,30 +174,25 @@ export async function gate() {
       'CommandCode gate model resolved to an AI SDK v4 model, which ai cannot call'
     );
   }
-  return model;
+  return { model, provider: 'commandcode' };
 }
-
-export const summarizer: ModelWithRetries[] = [
-  {
-    model: 'commandcode/deepseek/deepseek-v4.1-flash',
-    maxRetries: 3,
-    headers: sessionHeaders,
-  },
-  {
-    model: 'commandcode/google/gemini-3.5-flash',
-    maxRetries: 3,
-    headers: sessionHeaders,
-  },
-  ...directDeepSeek,
-];
 
 // Title generation takes one model, not a fallback ladder, so the header
 // rides on the router config instead of a ladder entry.
-export const titleModel = ({
+export const titleModel = async ({
   requestContext,
 }: {
   requestContext: RequestContext;
-}): OpenAICompatibleConfig => ({
-  id: 'commandcode/deepseek/deepseek-v4.1-flash',
-  headers: sessionHeaders({ requestContext }),
-});
+}): Promise<OpenAICompatibleConfig> => {
+  const provider = await currentProvider();
+  if (provider === 'deepseek' && env.DEEPSEEK_API_KEY) {
+    return {
+      id: 'deepseek/deepseek-flash',
+      apiKey: env.DEEPSEEK_API_KEY,
+    };
+  }
+  return {
+    id: 'commandcode/deepseek/deepseek-v4.1-flash',
+    headers: sessionHeaders({ requestContext }),
+  };
+};

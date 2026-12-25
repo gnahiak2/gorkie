@@ -214,6 +214,52 @@ Two surfaces that are shipped, reachable by real people, and never verified end 
 - [x] **Gate, summaries and titles run on DeepSeek V4.1 Flash.** `google/gemini-3.5-flash-lite` returned 403 `MODEL_NOT_IN_PLAN` from CommandCode, so every thread title failed, summaries went through their fallback, and the relevance check in `chat/gate.ts` had no fallback and stays quiet on an error. `providers.ts` now uses `deepseek/deepseek-v4.1-flash` for the gate and first for the summarizer, with `google/gemini-3.5-flash` behind it. DeepSeek reasons by default and that counts as output, so the gate cap went from 64 to 2,048 tokens, its timeout from 10 to 20 seconds, and it asks for `reasoningEffort: 'low'`. models.dev lists structured output and the `low` effort for the model.
 - [ ] Confirm in the live logs that `[chat] relevance check` reports an answer on DeepSeek, and find out whether the CommandCode plan includes `google/gemini-3.5-flash`. If it does not, the chat ladder has no working fallback.
 
+- [x] **Preferred chat model provider can be switched at runtime.** A moderator
+  sends `!provider` (or `/kumo provider`) with no args to see the preferred
+  provider and the switch syntax, `commandcode` or `deepseek` to switch, and
+  anything else gets a usage line. The command is
+  `src/mastra/chat/commands/provider.ts`, registered in `sharedCommands` in
+  `src/mastra/chat/commands/index.ts` and listed in the Moderators section of
+  `src/mastra/chat/commands/help.ts`. Every form checks `isModerator` and uses
+  the same refusal text as bans. Choosing `deepseek` without `DEEPSEEK_API_KEY`
+  refuses without writing, and a failed save is reported as a failure. The
+  preference is global and stored with Mastra's `threadState` domain under
+  `threadId: 'gorkie:preferred-provider'` and `type: 'gorkie:provider'`
+  (`src/mastra/lib/provider.ts`), parsed with Zod and cached in process memory
+  after a successful read or write. A failed read is not cached and falls back
+  to `commandcode`. `@mastra/pg` creates `mastra_thread_state` with primary key
+  `(threadId, type)` and no foreign key to threads, and only prunes it when a
+  `threadState` retention policy is configured, which `src/mastra/db/client.ts`
+  does not set. No database schema or migration changed. The provider union is
+  in `src/mastra/types/provider.ts`. `src/mastra/providers.ts` builds ladders
+  from `currentProvider`, which clamps a stored `deepseek` to `commandcode` when
+  its key is unset; the preferred provider is first with the other after it,
+  and `preferLastWorking` is applied only inside the two CommandCode entries so
+  a remembered CommandCode model never jumps ahead of DeepSeek. `agentModel` and
+  `summarizer` are dynamic functions returning a ladder, accepted by
+  `Agent.prepareModels` and by the Observational Memory observer and reflector
+  that build agents from the same config (`@mastra/memory` `createAgent` wraps
+  array-returning functions), so the orchestrator, `research`, `explore` and the
+  `summarizer` agent all follow the preference. `titleModel` resolves the
+  preferred provider and returns a CommandCode config with the session header or
+  a DeepSeek config without one. `gate()` returns `{ model, provider }`;
+  `src/mastra/chat/gate.ts` sends `CommandCode-Session-Id` and
+  `providerOptions.commandcode` only for CommandCode, and for DeepSeek sends
+  `providerOptions.openaiCompatible` reasoning effort and a JSON-object Output
+  built from `Output.choice` with no JSON schema, plus a prompt containing the
+  word `json`. DeepSeek's gate model is resolved through a `ModelsDevGateway`
+  entry under provider id `deepseek-openai` at `https://api.deepseek.com`,
+  taking the gateway's OpenAI-compatible path to a v3 model instead of the
+  registry's v4 DeepSeek provider. DeepSeek ladder entries carry no session
+  header. Docs: `README.md`, `.env.example` and `src/mastra/prompts/commands.ts`.
+  Tests in `tests/provider.test.ts` cover default and switched order, missing
+  key, invalid stored value, failed read fallback and no caching of the failed
+  read, failed save report, non-moderator refusal, last-working ordering and
+  headers, with an in-memory store and local child processes only. Not verified
+  live: a Slack switch and restart, the Postgres preference row, an actual
+  DeepSeek gate request (including `json_object` output and reasoning effort),
+  and a DeepSeek title request. The gate still has no cross-provider fallback.
+
 - [x] **Per-person usage limits removed.** The 5-hour allowances (3M tokens, 300 web lookups, 50 messages sent) are no longer counted or enforced. Deleted `lib/limits.ts`, `types/limits.ts`, `db/queries/usage.ts`, `processors/{token-usage,low-quota}.ts`, `chat/app-home/usage.ts` and `chat/commands/limits.ts`, plus `limits` and `limitWindowHours` in `config.ts`. `chat/handlers.ts` no longer refuses a message or a follow-up button over the token limit, `schedule-hooks.ts` skips a fire only for a ban or opt-in, `search_web`, `fetch_url` and `post_message` no longer check or refund a count, App Home has no Usage Limits section, and `!limits` is gone from the command list, the prompt and `slack-manifest.json`. Kept: the sandbox CPU, memory and pids caps, the per-run caps (`subagent.maxSteps`, `maxTokens`, `wrapUp`), the scheduled task minimum interval and bans. Nothing now bounds what one person can spend. The `drop_usage` migration drops the `usage` table, which held only the expired-in-hours counters. Two open items that only concerned these limits were dropped and quoted in `IMPLEMENTED.md`.
 
 - [x] **GitHub integration removed.** The bot now has no GitHub connection, no GitHub tools and no brokered git. Deleted: `src/mastra/tools/github/` (`allowlist`, `checkout`, `git`, `handoff`, `index`, `push`), `src/mastra/lib/github/` (`access`, `api`, `device-flow`, `index`, `token`), `src/mastra/chat/app-home/github/` (connect and settings actions, blocks, ids, and the configure/connect/result/shared views), `src/mastra/db/queries/github.ts`, `src/mastra/types/github.ts`, `src/mastra/prompts/github.ts`, `docs/github-app.md`, `docs/brokered-git.md` and `workspace/skills/github/`. `src/mastra/agents/orchestrator.ts` no longer builds `githubTools` or appends `githubPrompt`, so its tool function resolves user MCP tools plus `orchestratorTools` only. App Home loses its GitHub section: `chat/app-home/index.ts` registers instructions, MCP and scheduled tasks, and `view.ts` loads instructions, MCP, scheduled and usage, without the credential read, token refresh or installation count. `chat/app-home/mcp/actions.ts` stops rejecting `api.githubcopilot.com` and a server named `github`, because the section that rejection pointed at is gone and a user-added GitHub MCP server is now an ordinary MCP server. `chat/commands/connections.ts` and `help.ts` describe MCP servers only; `!connections` stays because the MCP list and Context7 still have a use. `db/queries/settings.ts` loses `getGitHubSettings`, `setGitHubSettings` and `clearGitHubSettings`, `types/index.ts` stops re-exporting `types/github`, and `schema.ts` loses the `github_credentials` table and the `user_settings.github_permission` and `github_threads` columns. Prompts: the `<github>` block leaves `prompts/tools.ts`, `prompts/commands.ts` describes `!connections` as MCP servers only, and `prompts/features/sandbox.ts` says git works over the shared network for public clones while there is no GitHub credential and no push. `tools/fetch-url.ts` no longer sends the model to the `gh` CLI for GitHub pages, and the logger comment no longer explains an Octokit error shape while keeping the `request`, `client_secret` and `refresh_token` redaction. `bun remove` took out `@github-tools/sdk`, `@octokit/oauth-methods` and `@octokit/request`; nothing else imported them and no patch named them. `src/env.ts` and `.env.example` lose `GITHUB_APP_SLUG`, `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`. `README.md` loses the three env rows and the brokered-git sentences, and `AGENTS.md` describes plain sandbox git instead. Migration `drizzle/20261214024500_drop_github_app/migration.sql`, generated by `bun run db:generate`, drops the `github_credentials` table and the two `user_settings` columns; it has not been run. `drizzle.config.ts` drops `github_credentials` from `tablesFilter`. Deliberately kept: plain `git` in the sandbox, user-added MCP servers, the sandbox `GIT_AUTHOR_*`/`GIT_COMMITTER_*` identity local commits still use, `CREDENTIALS_KEY` (now only MCP server tokens, through `lib/crypto.ts` and `db/queries/mcps.ts`, with the startup plaintext backfill in `db/index.ts` unchanged), the `gh` binary in the `Dockerfile` (part of the image toolchain, holds no credential, and is no longer advertised in the prompt), and the `github` to `GitHub` casing in `chat/approval-card.ts` (a display nicety that still applies to a user-added GitHub MCP server's tool ids). `slack-manifest.json` never advertised GitHub and `.github/actions/setup/action.yml` never carried a `GITHUB_APP_*` value, so neither changed. `.cspell.jsonc` needed nothing. `bun run typecheck`, `bun run check`, `bun run check:spelling` and `bun run build` pass; no bot process, `mastra dev`, `mastra start` or container was started. Twenty-three open items in this file existed only for the integration and were dropped, quoted verbatim with their sections in `IMPLEMENTED.md` under 2026-12-14. `@vercel/connect` was removed with `bun remove` in a follow-up: nothing in `src/` imported it once the GitHub SDK was gone, and it was only an optional peer of `@github-tools/sdk/connect`.
@@ -327,17 +373,24 @@ Two surfaces that are shipped, reachable by real people, and never verified end 
 
 - [x] [Models] With only CommandCode configured, an empty balance or an outage
   there stopped every reply. An optional `DEEPSEEK_API_KEY` adds DeepSeek's own
-  `deepseek-flash` (1M input, 384K output) as the last rung of the agent and
-  summarizer ladders in `src/mastra/providers.ts`. Routed as `deepseek/` so
-  Mastra loads `@ai-sdk/deepseek`, which sends `reasoning_content` back on tool
-  turns. Title generation stays on CommandCode, since it takes one model and not
-  a ladder.
-- [ ] [Models] The relevance check in `src/mastra/chat/gate.ts` has no fallback,
-  so with CommandCode down a follow-up without a mention gets no answer.
-  DeepSeek's provider is AI SDK v4, and Mastra's vendored v4 types are not
-  assignable to `ai`'s (`finishReason` gained `interrupted`).
+  `deepseek-flash` (1M input, 384K output) to the agent and summarizer ladders
+  in `src/mastra/providers.ts`. Routed as `deepseek/` so Mastra loads
+  `@ai-sdk/deepseek`, which sends `reasoning_content` back on tool turns. Title
+  generation now follows the preferred provider (`titleModel`), and a moderator
+  can switch the preferred provider to `deepseek` at runtime; that moves
+  DeepSeek first and leaves CommandCode as the fallback.
+- [ ] [Models] The relevance check in `src/mastra/chat/gate.ts` still has no
+  fallback between providers, so when the preferred provider is down a follow-up
+  without a mention gets no answer. DeepSeek's own registry provider is AI SDK
+  v4, and Mastra's vendored v4 types are not assignable to `ai`'s (`finishReason`
+  gained `interrupted`), so on the DeepSeek path the gate resolves a separate
+  OpenAI-compatible v3 model and sends `response_format: json_object` through a
+  schema-less Output; that path has not been run against the live API.
 - [ ] [Models] Check a live fallback turn with the key set and CommandCode
   failing: a tool call and an image.
+- [ ] [Models] Check a live DeepSeek preferred turn and gate call with the key
+  set: a tool call, an image, the relevance check's `json_object` output, and a
+  restart keeping the stored provider choice.
 
 Stop and DM search bugs (2026-11-22):
 
