@@ -5,9 +5,9 @@ import { SlackAgentAdapter } from './adapter';
 import { content } from './content';
 
 export const slack = new SlackAgentAdapter({
-  mode: 'socket',
+  mode: 'webhook',
   agentView: true,
-  appToken: env.SLACK_APP_TOKEN,
+  signingSecret: env.SLACK_SIGNING_SECRET,
   botToken: env.SLACK_BOT_TOKEN,
   logger: chatLogger,
   // Native streaming silently loses the whole reply when a long turn's

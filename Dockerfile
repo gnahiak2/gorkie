@@ -69,6 +69,9 @@ COPY --chmod=0755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 RUN mkdir -p /sandbox && chown bun:bun /sandbox
 
+# Slack webhook listener. Put an HTTPS reverse proxy in front of this port.
+EXPOSE 3000
+
 # The entrypoint starts as root only to prepare cgroups where it can and to hand
 # /sandbox to `bun`, then drops to `bun` with every capability removed.
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/docker-entrypoint.sh"]

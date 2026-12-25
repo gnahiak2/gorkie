@@ -7,14 +7,6 @@ import { withoutLeadingMentions } from './message';
 const mentionPattern = /<@([A-Z0-9_]+)(?:\|([^<>]+))?>/g;
 
 export class SlackAgentAdapter extends SlackAdapter {
-  // `socketClient` is private upstream, and its websocket is replaced on every
-  // reconnect, so this reads it fresh. 1 is the WebSocket OPEN state.
-  isConnected(): boolean {
-    return z
-      .object({ websocket: z.object({ readyState: z.literal(1) }) })
-      .safeParse(Reflect.get(this, 'socketClient')).success;
-  }
-
   protected override handleMessageEvent(
     ...args: Parameters<SlackAdapter['handleMessageEvent']>
   ): ReturnType<SlackAdapter['handleMessageEvent']> {

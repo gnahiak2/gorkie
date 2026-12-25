@@ -31,7 +31,10 @@ services:
         limits:
           cpus: '4'
           memory: 4G
-    # Socket Mode dials out to Slack, so the server publishes no ports.
+    # The webhook listener is published on loopback only, so an HTTPS reverse
+    # proxy runs in front of it. The Mastra API (4111) is never published.
+    ports:
+      - '127.0.0.1:3000:3000'
     restart: unless-stopped
     # Production drains background work for 120s on SIGTERM (src/mastra/config.ts,
     # SHUTDOWN_DRAIN_MS overrides it), and Mastra can spend that twice plus 5s,

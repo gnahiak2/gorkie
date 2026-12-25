@@ -24,7 +24,8 @@
         "command": "/kumo",
         "description": "kumo commands: help, connections, ban, unban, bans",
         "usage_hint": "help | connections | ban @user [90m|12h|7d|2w|perm] [reason] | unban @user | bans",
-        "should_escape": true
+        "should_escape": true,
+        "url": "https://YOUR_DOMAIN/slack/events"
       }
     ]
   },
@@ -78,6 +79,7 @@
   },
   "settings": {
     "event_subscriptions": {
+      "request_url": "https://YOUR_DOMAIN/slack/events",
       "bot_events": [
         "app_context_changed",
         "app_home_opened",
@@ -91,10 +93,11 @@
       ]
     },
     "interactivity": {
-      "is_enabled": true
+      "is_enabled": true,
+      "request_url": "https://YOUR_DOMAIN/slack/events"
     },
     "org_deploy_enabled": false,
-    "socket_mode_enabled": true,
+    "socket_mode_enabled": false,
     "token_rotation_enabled": false,
     "is_mcp_enabled": true,
     "app_level_token_rotation_enabled": false

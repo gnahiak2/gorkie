@@ -18,7 +18,7 @@ runs:
       run: |
         cat << 'EOF' > .env
         SLACK_BOT_TOKEN=xoxb-dummy
-        SLACK_APP_TOKEN=xapp-dummy
+        SLACK_SIGNING_SECRET=dummy
         CMD_API_KEY=dummy
         DATABASE_URL=postgresql://user:pass@localhost:5432/db
         MASTRA_PLATFORM_ACCESS_TOKEN=dummy

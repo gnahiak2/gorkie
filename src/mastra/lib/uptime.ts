@@ -2,15 +2,15 @@ import { uptime } from '../config';
 import { logger } from './logger';
 
 export function startUptimePings({
-  isConnected,
+  isReady,
   url,
 }: {
-  isConnected: () => boolean;
+  isReady: () => boolean;
   url: string;
 }) {
   const ping = async () => {
-    if (!isConnected()) {
-      logger.warn('[uptime] Slack is disconnected, ping skipped');
+    if (!isReady()) {
+      logger.warn('[uptime] webhook listener is not ready, ping skipped');
       return;
     }
     try {

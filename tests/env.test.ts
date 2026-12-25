@@ -22,7 +22,7 @@ async function evaluate({
 }
 
 const read =
-  "import('@/env').then(({ env }) => console.log(JSON.stringify([env.SANDBOX_WITHOUT_CGROUPS, env.SHUTDOWN_DRAIN_MS ?? null])))";
+  "import('@/env').then(({ env }) => console.log(JSON.stringify([env.SANDBOX_WITHOUT_CGROUPS, env.SHUTDOWN_DRAIN_MS ?? null, env.WEBHOOK_PORT])))";
 const drain =
   "import('@/mastra/config').then(({ shutdown }) => console.log(shutdown.drainTimeoutMs))";
 
@@ -50,6 +50,56 @@ describe('SANDBOX_WITHOUT_CGROUPS', () => {
     });
     expect(code).not.toBe(0);
     expect(stderr).toContain('SANDBOX_WITHOUT_CGROUPS');
+  });
+});
+
+describe('WEBHOOK_PORT', () => {
+  test('defaults to 3000', async () => {
+    const { stdout } = await evaluate({
+      overrides: { PORT: '', WEBHOOK_PORT: '' },
+      script: read,
+    });
+    expect(JSON.parse(stdout)[2]).toBe(3000);
+  });
+
+  test('rejects the Mastra server port, so the public listener cannot collide', async () => {
+    const { code, stderr } = await evaluate({
+      overrides: { PORT: '', WEBHOOK_PORT: '4111' },
+      script: read,
+    });
+    expect(code).not.toBe(0);
+    expect(stderr).toContain('WEBHOOK_PORT');
+  });
+
+  test('rejects the configured PORT', async () => {
+    const { code, stderr } = await evaluate({
+      overrides: { PORT: '4000', WEBHOOK_PORT: '4000' },
+      script: read,
+    });
+    expect(code).not.toBe(0);
+    expect(stderr).toContain('WEBHOOK_PORT');
+  });
+
+  for (const bad of ['0', '-5', '1.5', '65536', 'soon']) {
+    test(`rejects ${bad}`, async () => {
+      const { code, stderr } = await evaluate({
+        overrides: { WEBHOOK_PORT: bad },
+        script: read,
+      });
+      expect(code).not.toBe(0);
+      expect(stderr).toContain('WEBHOOK_PORT');
+    });
+  }
+});
+
+describe('SLACK_SIGNING_SECRET', () => {
+  test('is required', async () => {
+    const { code, stderr } = await evaluate({
+      overrides: { SLACK_SIGNING_SECRET: '' },
+      script: read,
+    });
+    expect(code).not.toBe(0);
+    expect(stderr).toContain('SLACK_SIGNING_SECRET');
   });
 });
 
