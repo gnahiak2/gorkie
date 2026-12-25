@@ -155,13 +155,6 @@ export const webhook = {
   maxBodyBytes: 4 * 1024 * 1024,
 };
 
-export const uptime = {
-  // The monitor's interval should be at least twice this, so that one missed
-  // ping or a listener restart does not read as downtime.
-  pingMs: 60 * 1000,
-  timeoutMs: 10_000,
-};
-
 export const optIn = {
   refreshMs: 10 * 60 * 1000,
 };

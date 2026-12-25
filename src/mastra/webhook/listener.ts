@@ -27,8 +27,18 @@ export function startWebhookListener({
     maxRequestBodySize: webhookConfig.maxBodyBytes,
     async fetch(request) {
       const { pathname } = new URL(request.url);
-      if (pathname === '/healthz' && request.method === 'GET') {
-        return new Response(null, { status: ready && !stopping ? 200 : 503 });
+      if (
+        pathname === '/slack/kumo/healthz' &&
+        (request.method === 'GET' || request.method === 'HEAD')
+      ) {
+        const up = ready && !stopping;
+        return new Response(up ? 'kumo ok' : null, {
+          status: up ? 200 : 503,
+          headers: {
+            'cache-control': 'no-store',
+            'content-type': 'text/plain; charset=utf-8',
+          },
+        });
       }
       if (pathname !== '/slack/kumo/events' || request.method !== 'POST') {
         return new Response(null, { status: 404 });
@@ -54,7 +64,6 @@ export function startWebhookListener({
 
   return {
     port: listeningPort,
-    isReady: () => ready && !stopping,
     markReady: () => {
       ready = true;
     },
