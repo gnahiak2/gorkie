@@ -63,7 +63,8 @@ See [TODO.md](./TODO.md) for open work and known issues.
 - [Vercel Chat SDK][chat-sdk] with `@chat-adapter/slack` (via Mastra channels)
 - Chat models through [CommandCode][commandcode] via Mastra's model router,
   `deepseek/deepseek-v4.1-flash` first and `google/gemini-3.5-flash` as the
-  fallback when it fails
+  fallback when it fails. With `DEEPSEEK_API_KEY` set, DeepSeek's own API is
+  tried after both
 - [bubblewrap][bwrap] sandboxes through Mastra's `LocalSandbox`
 - [Exa][exa] for web search and page fetching
 - [PostgreSQL][postgres] via `@mastra/pg`, for agent state and observability
@@ -199,7 +200,8 @@ including `mastra_ai_spans`, which holds the observability traces.
 | `OPT_IN_CHANNEL` | no | Slack channel id gating access to members only (opt-in allowlist); unset means everyone is allowed |
 | `LOGS_CHANNEL` | no | Slack channel id where ban and unban cards are posted (invite the bot); unset means no card is posted |
 | `MODERATORS` | no | Comma-separated Slack user ids allowed to `/kumo ban` and `/kumo unban`. Their sandbox commands are also exempt from the CPU and memory caps. Empty means nobody can ban |
-| `CMD_API_KEY` | yes | CommandCode key, the only chat model provider |
+| `CMD_API_KEY` | yes | CommandCode key, the main chat model provider |
+| `DEEPSEEK_API_KEY` | no | DeepSeek API key. Adds DeepSeek's own `deepseek-flash` as the last fallback, used when every CommandCode model has failed. Unset, nothing is sent to DeepSeek directly |
 | `DATABASE_URL` | yes | Postgres connection string. Also stores Mastra observability traces |
 | `SANDBOX_ROOT` | no | Parent directory of the per-thread sandbox directories. Defaults to `<PROJECT_ROOT>/.sandbox` |
 | `SANDBOX_CGROUP_ROOT` | no | cgroup v2 directory with `cpu`, `memory` and `pids` enabled for children. Unset, the bot bootstraps one beside its own cgroup |
