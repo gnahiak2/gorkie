@@ -6,6 +6,13 @@ import { gatePrompt } from '../prompts/gate';
 import { gate as gateModel } from '../providers';
 import { isComment, rawText } from './message';
 
+const choiceOutput = Output.choice({ options: ['yes', 'no'] });
+// DeepSeek's API accepts response_format json_object, not json_schema.
+const jsonObjectChoice = {
+  ...choiceOutput,
+  responseFormat: Promise.resolve({ type: 'json' as const }),
+};
+
 const connectorFooter = /\s*\*Sent using\* <@[A-Z0-9_]+(?:\|[^>]*)?>\s*$/;
 function render(message: Message): string {
   const author = message.author.isMe
@@ -53,16 +60,26 @@ ${newest.map(render).join('\n')}
 
 Should kumo respond to the newest messages?`;
   try {
+    const { model, provider } = await gateModel();
     // Direct, because an Agent run costs several database round trips per step.
     const { output } = await generateText({
-      model: await gateModel(),
+      model,
       system: gatePrompt,
-      prompt,
-      output: Output.choice({ options: ['yes', 'no'] }),
+      prompt:
+        provider === 'deepseek'
+          ? `${prompt}\n\nRespond with only a json object containing "result": "yes" or "no".`
+          : prompt,
+      output: provider === 'deepseek' ? jsonObjectChoice : choiceOutput,
       maxOutputTokens: config.maxTokens.output,
-      providerOptions: { commandcode: { reasoningEffort: 'low' } },
-      // Same value as `sessionHeaders` in providers.ts: the Slack thread.
-      headers: { 'CommandCode-Session-Id': thread.id },
+      providerOptions:
+        provider === 'commandcode'
+          ? { commandcode: { reasoningEffort: 'low' } }
+          : { openaiCompatible: { reasoningEffort: 'low' } },
+      // Only CommandCode takes the thread id from sessionHeaders in providers.ts.
+      headers:
+        provider === 'commandcode'
+          ? { 'CommandCode-Session-Id': thread.id }
+          : undefined,
       maxRetries: 1,
       abortSignal: AbortSignal.timeout(config.timeoutMs),
     });

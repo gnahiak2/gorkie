@@ -21,7 +21,8 @@ host's files or environment.
 
 - Slack-native replies for mentions, DMs, and subscribed thread follow-ups,
   streamed as they generate, with a typing indicator.
-- Moderator bans: `/kumo ban @user [90m|12h|7d|2w|perm] [reason]` (or `!ban` in a thread), `unban` and `bans`; `/kumo help` or `!help` lists every command,
+- Moderator bans: `/kumo ban @user [90m|12h|7d|2w|perm] [reason]` (or `!ban` in a thread), `unban` and `bans`, plus `provider [commandcode|deepseek]`
+  to switch the preferred chat model provider at runtime; `/kumo help` or `!help` lists every command,
   limited to `MODERATORS`, logged as cards with an Unban button in the logs
   channel (`LOGS_CHANNEL`). A banned person is turned away everywhere,
   including tool approval buttons, App Home, and their scheduled tasks.
@@ -64,7 +65,10 @@ See [TODO.md](./TODO.md) for open work and known issues.
 - Chat models through [CommandCode][commandcode] via Mastra's model router,
   `deepseek/deepseek-v4.1-flash` first and `google/gemini-3.5-flash` as the
   fallback when it fails. With `DEEPSEEK_API_KEY` set, DeepSeek's own API is
-  tried after both
+  tried after both. Moderators can switch the preferred provider at runtime
+  with `!provider deepseek` (or `/kumo provider deepseek`), which puts DeepSeek
+  first and keeps CommandCode as the fallback; `!provider commandcode` switches
+  back
 - [bubblewrap][bwrap] sandboxes through Mastra's `LocalSandbox`
 - [Exa][exa] for web search and page fetching
 - [PostgreSQL][postgres] via `@mastra/pg`, for agent state and observability
@@ -201,7 +205,7 @@ including `mastra_ai_spans`, which holds the observability traces.
 | `LOGS_CHANNEL` | no | Slack channel id where ban and unban cards are posted (invite the bot); unset means no card is posted |
 | `MODERATORS` | no | Comma-separated Slack user ids allowed to `/kumo ban` and `/kumo unban`. Their sandbox commands are also exempt from the CPU and memory caps. Empty means nobody can ban |
 | `CMD_API_KEY` | yes | CommandCode key, the main chat model provider |
-| `DEEPSEEK_API_KEY` | no | DeepSeek API key. Adds DeepSeek's own `deepseek-flash` as the last fallback, used when every CommandCode model has failed. Unset, nothing is sent to DeepSeek directly |
+| `DEEPSEEK_API_KEY` | no | DeepSeek API key. Adds DeepSeek's own `deepseek-flash` as the fallback, and lets moderators switch the preferred provider to `deepseek` with `!provider deepseek`. Unset, CommandCode is used and nothing is sent to DeepSeek directly |
 | `DATABASE_URL` | yes | Postgres connection string. Also stores Mastra observability traces |
 | `SANDBOX_ROOT` | no | Parent directory of the per-thread sandbox directories. Defaults to `<PROJECT_ROOT>/.sandbox` |
 | `SANDBOX_CGROUP_ROOT` | no | cgroup v2 directory with `cpu`, `memory` and `pids` enabled for children. Unset, the bot bootstraps one beside its own cgroup |
