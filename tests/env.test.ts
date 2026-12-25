@@ -9,7 +9,8 @@ async function evaluate({
 }) {
   const child = Bun.spawn(['bun', '-e', script], {
     cwd: `${import.meta.dir}/..`,
-    env: { ...process.env, ...overrides },
+    // CI forces colour, which would wrap a logged number in escape codes.
+    env: { ...process.env, FORCE_COLOR: '0', ...overrides },
     stderr: 'pipe',
     stdout: 'pipe',
   });
