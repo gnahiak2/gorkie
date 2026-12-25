@@ -13,7 +13,7 @@ own.
 The bot is a long-lived Bun process. [Mastra][mastra]'s built-in
 [channels][channels] feature handles Slack events, wiring the [Vercel Chat
 SDK][chat-sdk] Slack adapter to HTTP webhooks while the agent runs on Mastra's
-native runtime. A minimal Bun listener serves `POST /slack/events` (every
+native runtime. A minimal Bun listener serves `POST /slack/kumo/events` (every
 request signature-verified by the adapter) and `GET /healthz` on
 `WEBHOOK_PORT`; the Mastra API stays bound to loopback. Each Slack thread gets
 its own [bubblewrap][bwrap] sandbox directory, so Kumo runs commands and
@@ -102,13 +102,15 @@ Slack delivers events over HTTPS, so local development needs a public HTTPS
 tunnel pointing at the webhook listener (`WEBHOOK_PORT`, default 3000), for
 example `cloudflared tunnel --url http://localhost:3000` or `ngrok http 3000`.
 Set Slack's Event Subscriptions request URL, Interactivity request URL, and the
-`/kumo` slash command URL to `https://<your-tunnel-host>/slack/events`. The
+`/kumo` slash command URL to `https://<your-tunnel-host>/slack/kumo/events`. The
 Mastra API on `HOST` (`127.0.0.1` by default) stays unreachable from outside;
 do not forward it through the tunnel. It logs `[agent] online` once ready, and
 `GET /healthz` answers 200 from then on (503 before).
 
 Do not point the same Slack app's request URLs at two running instances; the
-same signed event would be dispatched twice.
+same signed event would be dispatched twice. A reverse proxy in front of the
+listener must forward the full `/slack/kumo` path prefix without stripping it;
+`/slack/events` and every other path return 404.
 
 For a production-style run: `bun run build` then `bun run start`.
 
@@ -119,8 +121,9 @@ For a production-style run: `bun run build` then `bun run start`.
 `.env`. The image runs `bun .mastra/output/index.mjs` under `tini` as the `bun`
 user, applies the migrations in `drizzle/` on boot, and publishes only the
 webhook listener on `127.0.0.1:3000`. Put an HTTPS reverse proxy in front of
-that port and point Slack's request URLs at its public domain. The Mastra API
-port (4111) is never published.
+that port, forwarding the full `/slack/kumo` path prefix without stripping it,
+and point Slack's request URLs at its public domain. The Mastra API port (4111)
+is never published.
 
 Postgres stays external, so `DATABASE_URL` must be reachable from inside the
 container. The `localhost` value in `.env.example` points at the container
@@ -183,9 +186,10 @@ cluster must run pods under gVisor (`runsc`) with `--oci-seccomp=false`, where
 bubblewrap works as `bun` (never as root; the entrypoint still drops to `bun`).
 Set these in the platform, not in `.env`, which Orchard ignores:
 
-- an HTTPS domain forwarding to the container's port 3000, with Slack's event
-  subscription, interactivity, and `/kumo` slash command request URLs set to
-  `https://<domain>/slack/events`
+- an HTTPS domain forwarding to the container's port 3000, keeping the full
+  `/slack/kumo` path prefix (do not strip it), with Slack's event subscription,
+  interactivity, and `/kumo` slash command request URLs set to
+  `https://<domain>/slack/kumo/events`
 - `SANDBOX_WITHOUT_CGROUPS=fallback`
 - `SHUTDOWN_DRAIN_MS=10000`, so the worst-case exit of 25s fits the stop window
 - `deploy.resources`, as in `docker-compose.yml`, because the platform gives
@@ -211,7 +215,7 @@ including `mastra_ai_spans`, which holds the observability traces.
 |---|---|---|
 | `SLACK_BOT_TOKEN` | yes | Bot User OAuth token (`xoxb-…`) |
 | `SLACK_SIGNING_SECRET` | yes | Slack app signing secret from Basic Information, used to verify every webhook request (signature and 5 minute timestamp window) |
-| `WEBHOOK_PORT` | no | Port for the public webhook listener (`POST /slack/events`, `GET /healthz`), bound on `0.0.0.0`. Defaults to 3000 and must differ from the Mastra server port (4111 by default, or `PORT`) |
+| `WEBHOOK_PORT` | no | Port for the public webhook listener (`POST /slack/kumo/events`, `GET /healthz`), bound on `0.0.0.0`. Defaults to 3000 and must differ from the Mastra server port (4111 by default, or `PORT`) |
 | `SLACK_USER_TOKEN` | yes | Slack user token, not the bot token, used for public-channel search. Mint it with `search:read.public` only; Kumo verifies the granted scopes on first use and refuses the token if it also carries `search:read.im`, `search:read.mpim`, or `search:read.private`. See [docs/slack-search.md](docs/slack-search.md) |
 | `OPT_IN_CHANNEL` | no | Slack channel id gating access to members only (opt-in allowlist); unset means everyone is allowed |
 | `LOGS_CHANNEL` | no | Slack channel id where ban and unban cards are posted (invite the bot); unset means no card is posted |
@@ -242,7 +246,7 @@ src/
     agents/research.ts          Delegated Slack/web research helper agent
     agents/explore.ts           Delegated read-only codebase exploration helper agent
     chat/                       Chat SDK client, handlers, typing status
-    webhook/                    Slack HTTP listener (POST /slack/events, GET /healthz) and shutdown worker
+    webhook/                    Slack HTTP listener (POST /slack/kumo/events, GET /healthz) and shutdown worker
     workspace/                  bubblewrap sandbox workspace (per-thread directory, cgroup limits, fallback watchdog)
     tools/                      Tool registry: Slack, canvas, scheduled tasks, sandbox, web, code mode
     processors/                 Input/output processors (delegated tools, sandbox, tool media)

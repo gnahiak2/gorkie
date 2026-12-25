@@ -124,7 +124,7 @@ function post({
   headers?: Record<string, string>;
   url: string;
 }) {
-  return fetch(`${url}/slack/events`, {
+  return fetch(`${url}/slack/kumo/events`, {
     method: 'POST',
     headers: { 'content-type': contentType, ...headers },
     body,
@@ -331,12 +331,14 @@ describe('routing', () => {
     const headers = await signedHeaders({ body: eventPayload });
     const cases: [string, string][] = [
       ['GET', '/'],
+      ['POST', '/slack/events'],
       ['GET', '/slack/events'],
+      ['GET', '/slack/kumo/events'],
       ['POST', '/healthz'],
       ['GET', '/api'],
       ['GET', '/api/agents'],
       ['POST', '/api/agents/orchestrator/channels/slack/webhook'],
-      ['GET', '/slack/events/extra'],
+      ['GET', '/slack/kumo/events/extra'],
     ];
     for (const [method, path] of cases) {
       // biome-ignore lint/performance/noAwaitInLoops: independent routes
@@ -381,7 +383,7 @@ describe('shutdown', () => {
     });
     listeners.push(listener);
     listener.markReady();
-    const url = `http://127.0.0.1:${listener.port}/slack/events`;
+    const url = `http://127.0.0.1:${listener.port}/slack/kumo/events`;
 
     const inFlight = fetch(url, { method: 'POST', body: '{}' });
     await started;
@@ -411,7 +413,7 @@ describe('shutdown', () => {
     listeners.push(listener);
     listener.markReady();
     const response = await fetch(
-      `http://127.0.0.1:${listener.port}/slack/events`,
+      `http://127.0.0.1:${listener.port}/slack/kumo/events`,
       { method: 'POST', body: '{}' }
     );
     expect(response.status).toBe(200);

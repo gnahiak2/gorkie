@@ -30,7 +30,7 @@ export function startWebhookListener({
       if (pathname === '/healthz' && request.method === 'GET') {
         return new Response(null, { status: ready && !stopping ? 200 : 503 });
       }
-      if (pathname !== '/slack/events' || request.method !== 'POST') {
+      if (pathname !== '/slack/kumo/events' || request.method !== 'POST') {
         return new Response(null, { status: 404 });
       }
       const contentLength = Number(request.headers.get('content-length') ?? 0);
