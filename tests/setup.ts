@@ -16,9 +16,10 @@ const dummy = {
   SANDBOX_ROOT: mkdtempSync(join(tmpdir(), 'gorkie-test-sandbox-')),
   SANDBOX_WITHOUT_CGROUPS: 'refuse',
   SHUTDOWN_DRAIN_MS: '',
-  SLACK_APP_TOKEN: 'xapp-dummy',
   SLACK_BOT_TOKEN: 'xoxb-dummy',
+  SLACK_SIGNING_SECRET: 'dummy',
   SLACK_USER_TOKEN: 'xoxp-dummy',
   UPPIES_PUSH_URL: '',
+  WEBHOOK_PORT: '',
 };
 Object.assign(process.env, dummy);

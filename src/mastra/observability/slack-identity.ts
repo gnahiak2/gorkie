@@ -3,7 +3,7 @@ import { SpanType } from '@mastra/core/observability';
 import { z } from 'zod';
 
 // Mastra stashes its live channel render context under this key, and that object
-// holds the Slack adapter carrying SLACK_BOT_TOKEN and SLACK_APP_TOKEN.
+// holds the Slack adapter carrying SLACK_BOT_TOKEN and SLACK_SIGNING_SECRET.
 // `RequestContext.serializeForSpan` passes plain objects through by reference, so
 // the render context reaches the span exporters: drop the whole entry here rather
 // than trust field-name redaction to catch every token nested in the adapter.

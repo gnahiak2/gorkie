@@ -26,8 +26,20 @@ export const env = createEnv({
     PROJECT_ROOT: z.string().default(process.cwd()),
 
     HOST: z.string().default('127.0.0.1'),
+    // Slack's webhook listener binds 0.0.0.0 because Slack connects from
+    // outside; the Mastra API stays on HOST. Must differ from the Mastra port.
+    WEBHOOK_PORT: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(65_535)
+      .default(3000)
+      .refine(
+        (port) => port !== (Number(process.env.PORT) || 4111),
+        'WEBHOOK_PORT must differ from the Mastra server port'
+      ),
     SLACK_BOT_TOKEN: z.string().min(1),
-    SLACK_APP_TOKEN: z.string().min(1),
+    SLACK_SIGNING_SECRET: z.string().min(1),
     SLACK_USER_TOKEN: z.string().min(1),
     OPT_IN_CHANNEL: z.string().optional(),
     LOGS_CHANNEL: z
