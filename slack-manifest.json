@@ -22,8 +22,8 @@
     "slash_commands": [
       {
         "command": "/kumo",
-        "description": "kumo commands: help, connections, ban, unban, bans",
-        "usage_hint": "help | connections | ban @user [90m|12h|7d|2w|perm] [reason] | unban @user | bans",
+        "description": "kumo commands: help, connections, provider, ban, unban, bans",
+        "usage_hint": "help | connections | provider [commandcode|deepseek] | ban @user [90m|12h|7d|2w|perm] [reason] | unban @user | bans",
         "should_escape": true,
         "url": "https://YOUR_DOMAIN/slack/kumo/events"
       }
