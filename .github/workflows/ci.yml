@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: ['*']
+    branches: ['**']
   push:
     branches: ['main']
   merge_group:
@@ -47,3 +47,18 @@ jobs:
         uses: ./.github/actions/setup
       - name: Run spelling check
         run: bun run check:spelling
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/setup
+      - name: Install bubblewrap
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends bubblewrap
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Run tests
+        run: bun test

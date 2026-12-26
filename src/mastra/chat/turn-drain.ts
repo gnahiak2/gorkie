@@ -6,15 +6,17 @@ import { logger } from '../lib/logger';
 
 async function pollWhile<T>({
   check,
+  empty,
   intervalMs,
   until,
 }: {
   check: () => Promise<T[]>;
+  empty?: () => boolean;
   intervalMs: number;
   until: number;
 }): Promise<T[]> {
   let pending = await check();
-  while (pending.length > 0 && Date.now() < until) {
+  while ((pending.length > 0 || !(empty?.() ?? true)) && Date.now() < until) {
     // biome-ignore lint/performance/noAwaitInLoops: polling, each check has to wait for the last.
     await sleep(intervalMs);
     pending = await check();
@@ -27,6 +29,16 @@ async function pollWhile<T>({
 export class TurnDrainWorker extends MastraWorker {
   readonly name = 'turn-drain';
   #running = false;
+  readonly #pendingTasks: () => number;
+
+  constructor({
+    pendingTasks = () => 0,
+  }: {
+    pendingTasks?: () => number;
+  } = {}) {
+    super();
+    this.#pendingTasks = pendingTasks;
+  }
 
   get isRunning(): boolean {
     return this.#running;
@@ -68,24 +80,33 @@ export class TurnDrainWorker extends MastraWorker {
     logger.info('[shutdown] waiting for turns to finish', {
       timeoutMs: drainTimeout,
     });
+    const pendingTasks = () => this.#pendingTasks() === 0;
     const pending = await pollWhile({
       check: running,
+      empty: pendingTasks,
       intervalMs: 1000,
       until: abortAt,
     });
     if (pending.length === 0) {
-      return;
-    }
-
-    logger.warn('[shutdown] aborting turns still running', {
-      threads: pending.map(({ threadId }) => threadId),
-    });
-    for (const run of pending) {
-      orchestrator.abortThreadStream({
-        resourceId: run.resourceId,
-        threadId: run.threadId,
+      if (pendingTasks()) {
+        return;
+      }
+    } else {
+      logger.warn('[shutdown] aborting turns still running', {
+        threads: pending.map(({ threadId }) => threadId),
       });
+      for (const run of pending) {
+        orchestrator.abortThreadStream({
+          resourceId: run.resourceId,
+          threadId: run.threadId,
+        });
+      }
     }
-    await pollWhile({ check: running, intervalMs: 250, until: deadline });
+    await pollWhile({
+      check: running,
+      empty: pendingTasks,
+      intervalMs: 250,
+      until: deadline,
+    });
   }
 }

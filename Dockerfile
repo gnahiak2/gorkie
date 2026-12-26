@@ -11,7 +11,9 @@ COPY patches ./patches
 RUN bun install --frozen-lockfile --ignore-scripts
 
 COPY . .
-RUN bun run build
+# Mastra's own install of the output has no lockfile, and `postbuild` repeats it
+# with one.
+RUN MASTRA_BUILD_SKIP_INSTALL=true bun run build
 
 FROM oven/bun:1.4.2-slim AS runtime
 
@@ -67,7 +69,10 @@ COPY --chmod=0755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 RUN mkdir -p /sandbox && chown bun:bun /sandbox
 
-# The entrypoint starts as root only to prepare cgroups, then drops to `bun`
-# with every capability removed.
+# Slack webhook listener. Put an HTTPS reverse proxy in front of this port.
+EXPOSE 3000
+
+# The entrypoint starts as root only to prepare cgroups where it can and to hand
+# /sandbox to `bun`, then drops to `bun` with every capability removed.
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/docker-entrypoint.sh"]
 CMD ["bun", ".mastra/output/index.mjs"]

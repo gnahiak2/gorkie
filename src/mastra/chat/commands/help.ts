@@ -26,6 +26,10 @@ export const commandList = (userId: string) =>
             [`!ban ${moderationUsage.ban}`, 'ban someone'],
             [`!unban ${moderationUsage.unban}`, 'lift a ban'],
             ['!bans', 'list active bans'],
+            [
+              '!provider [commandcode|deepseek]',
+              'switch the chat model provider',
+            ],
           ]),
         ]
       : []),

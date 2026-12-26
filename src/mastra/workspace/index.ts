@@ -96,7 +96,7 @@ export const workspace: Workspace = new Workspace({
     // a scheduled or idle wake may arrive without channel context. Throwing
     // here fails the turn on every fallback model.
     const key = threadId ?? '__unscoped__';
-    const sandbox = new GorkieSandbox(key);
+    const sandbox = new GorkieSandbox({ threadId: key });
     live.set(key, sandbox);
     if (!sweeping) {
       sweeping = true;

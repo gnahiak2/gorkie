@@ -3,16 +3,20 @@ import { existsSync } from 'node:fs';
 import { rm, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 import { LocalSandbox } from '@mastra/core/workspace';
+import { env } from '@/env';
 import { sandbox as config } from '../config';
 import { logger } from '../lib/logger';
 import { sandboxPrompt } from '../prompts/features/sandbox';
+import type { CgroupPolicy } from '../types';
 import { SandboxFilesystem } from './filesystem';
 import {
+  cgroupsKnownMissing,
   commandsExempt,
   createCgroup,
   killCgroup,
   removeCgroup,
 } from './limits';
+import { Watchdog } from './watchdog';
 
 export function threadHash(threadId: string): string {
   return createHash('sha256').update(threadId).digest('hex').slice(0, 32);
@@ -24,8 +28,19 @@ export class GorkieSandbox extends LocalSandbox {
   private readonly cgroupName: string;
   private cgroup: string | undefined;
   private cgroupError: unknown;
+  private readonly policy: CgroupPolicy;
+  private readonly watchdog = new Watchdog({
+    limits: config.limits,
+    pollMs: config.fallback.pollMs,
+  });
 
-  constructor(threadId: string) {
+  constructor({
+    policy = env.SANDBOX_WITHOUT_CGROUPS,
+    threadId,
+  }: {
+    policy?: CgroupPolicy;
+    threadId: string;
+  }) {
     const hash = threadHash(threadId);
     const workdir = join(config.root, hash);
     super({
@@ -65,8 +80,12 @@ export class GorkieSandbox extends LocalSandbox {
           '/etc/ImageMagick-7',
         ].filter((path) => existsSync(path)),
       },
-      instructions: sandboxPrompt({ workdir }),
+      instructions: sandboxPrompt({
+        fallback: policy === 'fallback' && cgroupsKnownMissing(),
+        workdir,
+      }),
     });
+    this.policy = policy;
     this.cgroupName = `sbx-${hash}`;
     this.filesystem = new SandboxFilesystem(workdir);
     this.setOnStart(() => async () => {
@@ -76,9 +95,22 @@ export class GorkieSandbox extends LocalSandbox {
       } catch (error) {
         this.cgroup = undefined;
         this.cgroupError = error;
+        // Startup already warned that cgroups are missing.
+        if (this.policy === 'fallback' && cgroupsKnownMissing()) {
+          logger.debug('[sandbox] using the fallback limits', { error });
+          return;
+        }
         logger.warn('[sandbox] resource limits are unavailable', { error });
       }
     });
+    const { spawn } = this.processes;
+    this.processes.spawn = async (command, options) => {
+      const handle = await spawn(command, options);
+      if (!(this.cgroup || commandsExempt()) && this.policy === 'fallback') {
+        this.watchdog.track(handle);
+      }
+      return handle;
+    };
   }
 
   // bwrap fails the command if it cannot mount a fresh /proc, which is the
@@ -91,28 +123,59 @@ export class GorkieSandbox extends LocalSandbox {
     if (commandsExempt()) {
       return wrapped;
     }
-    if (!this.cgroup) {
+    // exec keeps the pid, so the process group the manager kills is the
+    // sandbox's own.
+    if (this.cgroup) {
+      return {
+        command: 'sh',
+        args: [
+          '-c',
+          'echo $$ > "$1/cgroup.procs" && shift && exec "$@"',
+          'sh',
+          this.cgroup,
+          wrapped.command,
+          ...wrapped.args,
+        ],
+      };
+    }
+    if (this.policy !== 'fallback') {
       throw new Error(
         `Resource limits are unavailable, so the command was not run: ${this.cgroupError instanceof Error ? this.cgroupError.message : 'the cgroup was not set up'}`
       );
     }
-    // exec keeps the pid, so the process group the manager kills is the
-    // sandbox's own.
+    const tmpfs = wrapped.args.findIndex(
+      (arg, index) => arg === '--tmpfs' && wrapped.args[index + 1] === '/tmp'
+    );
+    if (tmpfs === -1) {
+      throw new Error(
+        'The sandbox has no /tmp to size, so the command was not run.'
+      );
+    }
+    // No address-space limit: Chrome reserves hundreds of GB of address space
+    // and a limit that low enough to bite would stop it from starting.
+    // nice and prlimit exec, so the pid the manager kills stays the same.
     return {
-      command: 'sh',
+      command: 'nice',
       args: [
-        '-c',
-        'echo $$ > "$1/cgroup.procs" && shift && exec "$@"',
-        'sh',
-        this.cgroup,
+        '-n',
+        String(config.fallback.niceness),
+        'prlimit',
+        '--core=0',
+        `--nproc=${config.fallback.nprocCeiling}`,
+        `--cpu=${Math.ceil(config.executionTimeout / 1000)}`,
+        '--',
         wrapped.command,
-        ...wrapped.args,
+        ...wrapped.args.slice(0, tmpfs),
+        '--size',
+        String(config.fallback.tmpBytes),
+        ...wrapped.args.slice(tmpfs),
       ],
     };
   }
 
   override async stop(): Promise<void> {
     await super.stop();
+    await this.watchdog.stop();
     if (this.cgroup) {
       await killCgroup(this.cgroup);
     }
@@ -120,6 +183,7 @@ export class GorkieSandbox extends LocalSandbox {
 
   override async destroy(): Promise<void> {
     await super.destroy();
+    await this.watchdog.stop();
     if (this.cgroup) {
       await killCgroup(this.cgroup);
       await removeCgroup(this.cgroup);
